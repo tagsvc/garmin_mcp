@@ -640,6 +640,7 @@ what the last column says, and check the PR's tests still pass.
 | #488 | `get_activity_fit_messages`: `fields` selection, `compact`/`columnar` output, every reply under 1,000,000 characters (`truncated_by_size`, `next_offset`), record field 108 decoded as `enhanced_respiration_rate` | as-is (both commits), conflict resolved | both docstring paragraphs: the fork's note on FIT times (UTC values end in Z) and upstream's on the formats |
 | #492 | `get_activity_fit_messages`: names undocumented Garmin FIT fields with confidence tags (`field_aliases`: evidence and the firmware each was checked on, flagging other firmware; renamed fields keep `raw_name`, and `unknown_NNN` still selects them), `output_format="device_summary"` (one row per sensor: product, firmware, battery, connects, wrist against strap heart-rate coverage), `every_n` record thinning | as-is (its eight commits after #488's two) | its docstring line on how renamed fields were matched is in `UPSTREAM_TEXT`; `distance_check` reads message 22 by field number through its own parser, which #492 does not touch; the `device_summary` sensor times as `first_seen_gmt`/`_local` and `last_seen_gmt`/`_local` (local at the activity message's offset), not upstream's bare `first_seen`/`last_seen` (`tests/integration/test_fit_device_summary_times.py`) |
 | #512 | Read tools, and upstream writes that leave the same state when repeated, report `idempotentHint` true | as-is | the fork's `_FORK_IDEMPOTENT_TOOLS` (`save_custom_health_report`) unioned into `IDEMPOTENT_TOOLS` |
+| #476 | `update_workout`: replace a saved workout's definition in place, keeping its id | as-is, conflict resolved | in the `workouts` profile; `idempotentHint` via `_FORK_IDEMPOTENT_TOOLS`; its description's added line on pace text ("10:30/mi"), which the fork's step normaliser converts; tool counts stdio 184 / remote 181 |
 | #516 | Run workout builders leave out a warm-up or cool-down of 0 minutes | as-is | — |
 | #517 | `get_training_load_trend` skips a day whose training-status record is an earlier day's, instead of relabelling it | as-is | — |
 | #487 | `get_vo2max_trend` chooses the running or cycling series by sport, not by which has more records | as-is | — |
@@ -746,12 +747,12 @@ The report holds field names and counts only, never values, but it shows which
 of your data types have data, so it stays out of the repo (`.gitignore` covers
 `field_coverage*.txt`).
 
-**Definition of done:** suite green, invariants intact, tool counts stdio 183 / remote 180.
+**Definition of done:** suite green, invariants intact, tool counts stdio 184 / remote 181.
 
 ## Expected state after a clean build
 
 - Full suite: `uv run pytest -m "not e2e"` → all pass.
-- Tool counts: **stdio 183**, **remote 180** (`auth_tools` and `delete_activity` are stdio-only).
+- Tool counts: **stdio 184**, **remote 181** (`auth_tools` and `delete_activity` are stdio-only).
 - Documented counts are test-enforced: `tests/unit/test_documented_counts.py`
   fails when `CLAUDE.md`, `FORK.md` or `README.md` disagrees with the tools
   actually registered, so these figures cannot go stale unnoticed.
