@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
-from garmin_mcp.times import profile_time_zone, put_times
+from garmin_mcp.times import local_wall_clock, profile_time_zone, put_times
 from garmin_mcp.units import account_unit_system, add_account_units
 
 # The garmin_client will be set by the main file
@@ -27,6 +27,29 @@ def configure(client):
     """Configure the module with the Garmin client instance"""
     global garmin_client
     garmin_client = client
+
+
+def _put_recorded_times(target: dict, local_value: str, gmt_value: str, client) -> None:
+    """A weigh-in's recorded times as timestamp_local/timestamp_gmt.
+
+    With both given, the local time's offset is their difference. With the
+    local time alone, garminconnect places it in the profile's zone and
+    derives the GMT time from it, so the zone gives the offset here too (a
+    record read back from Garmin keeps only its own offset, never the
+    profile's: put_times).
+    """
+    if gmt_value:
+        put_times(target, "timestamp", gmt_value, local_value)
+        return
+    zone = profile_time_zone(client)
+    local = local_wall_clock(local_value, zone=zone) if zone else None
+    if local is None:
+        target["timestamp_local"] = local_value
+        return
+    target["timestamp_local"] = local
+    moment = datetime.datetime.fromisoformat(local).astimezone(datetime.timezone.utc)
+    target["timestamp_gmt"] = moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+    target["local_time_zone"] = zone
 
 
 def register_tools(app):
@@ -324,15 +347,16 @@ def register_tools(app):
                 # garminconnect derives the GMT timestamp from dateTimestamp when empty
                 gmtTimestamp=gmt_timestamp or ""
             )
-            # Return structured response
-            return json.dumps({
+            # Return structured response: the times as recorded, local with
+            # its offset and GMT with Z.
+            response = {
                 "status": "success",
                 "weight": weight,
                 "unit": unit_key,
-                "timestamp_local": date_timestamp,
-                "timestamp_gmt": gmt_timestamp,
-                "message": "Weight measurement added successfully"
-            }, indent=2)
+            }
+            _put_recorded_times(response, date_timestamp, gmt_timestamp, get_client(ctx))
+            response["message"] = "Weight measurement added successfully"
+            return json.dumps(response, indent=2)
         except Exception as e:
             return f"Error adding weight measurement with timestamps: {str(e)}"
 

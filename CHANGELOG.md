@@ -5,6 +5,33 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Times at the edges: a clock-change night, UTC+0, a refused settings read — 2026-12-01
+
+- **Sleep on the night the clocks go back** carried one `utcOffsetHours` for the
+  whole night, so its epochs after 2 AM read an hour late. `get_sleep_data` now
+  adds `utcOffsetHoursAfterChange`, `clockChangeGmt`/`clockChangeLocal` and
+  `localTimeZone`, and places Garmin's time text by the profile zone at each
+  time, as the day series already do.
+- **SpO2 on a UTC+0 day** treated the day's zero offset as missing and placed
+  the hourly rows in the profile zone (five hours off in New York's winter).
+  Zero is now the day's own offset.
+- **Step buckets without a profile zone** kept Garmin's GMT text with no `Z`
+  when the settings read failed; the `Z` is now added either way.
+- **Blood pressure** passed Garmin's `measurementTimestampGMT`/`Local` text
+  through with no zone; GMT now ends in `Z` and local carries its offset.
+- **A weigh-in's reply** gave its local time with no offset, and no GMT time
+  when only the local one was passed. garminconnect places that local time in
+  the profile zone and derives GMT from it; the reply now says the same.
+- **A refused settings read** (a 429) left local times unlabelled and "today"
+  on the server's UTC date. `profile_time_zone` now keeps the zone last read
+  for each Garmin account. Only a server that has never read the account's
+  zone falls back to UTC.
+- **The contract checks values.** `tests/units_times_contract.py` now fails a
+  `*_gmt` value without `Z` and a `*_local` value without an offset; the
+  sweep's blood-pressure stand-in carries a reading, so the check reaches it.
+- Tests: `tests/integration/test_time_edge_cases.py`; eleven checks fail on the
+  previous code.
+
 ## Remote session restore: says why, backs off, writes off the event loop — 2026-12-01
 
 - **Every failed restore said "session expired ... re-authenticate".** A

@@ -25,6 +25,7 @@ from garmin_mcp.times import (
     put_times,
     zone_garmin_times,
     zone_offset,
+    _own_or,
 )
 
 # The garmin_client will be set by the main file
@@ -859,9 +860,16 @@ def _label_daily_summary(payload: Any, client: Any = None) -> Any:
     return payload
 
 
-def _label_sleep_payload(payload: Any) -> Any:
+def _label_sleep_payload(payload: Any, client: Any = None) -> Any:
     """Sleep: ISO GMT/local beside Garmin's epochs, whose *Local values are
-    the local wall clock written as if UTC (not real epochs)."""
+    the local wall clock written as if UTC (not real epochs).
+
+    utcOffsetHours is the offset the night began with. On a night the
+    profile zone's clocks change (New York leaves daylight saving at 2 AM on
+    the first Sunday of November), utcOffsetHoursAfterChange and
+    clockChangeGmt say from when the second offset applies, as on the day
+    series, and Garmin's own time text is placed by the zone at each time.
+    """
     if not isinstance(payload, dict):
         return payload
     daily = payload.get("dailySleepDTO")
@@ -880,7 +888,14 @@ def _label_sleep_payload(payload: Any) -> Any:
         )
         if offset is not None:
             payload["utcOffsetHours"] = _offset_hours(offset)
-        zone_garmin_times(payload, offset)
+        zone, change = _day_zone(
+            client, offset, daily.get("sleepStartTimestampGMT"), daily.get("sleepEndTimestampGMT")
+        )
+        if change:
+            zone_garmin_times(payload, None, zone)
+            _add_clock_change(payload, change, zone)
+        else:
+            zone_garmin_times(payload, offset)
         # SpO2 epochs name no zone; verified GMT (03:18 for a sleep starting
         # 03:17:13 GMT, 11:17 PM local).
         for epoch in payload.get("wellnessEpochSPO2DataDTOList") or []:
@@ -994,7 +1009,8 @@ def _label_steps(steps: Any, client: Any) -> Any:
         return steps
     zone = profile_time_zone(client)
     if not zone:
-        return steps
+        # No local time to add, but Garmin's GMT text still names its zone.
+        return zone_garmin_times(steps)
     for bucket in steps:
         if not isinstance(bucket, dict):
             continue
@@ -1859,6 +1875,10 @@ def register_tools(app):
     async def get_blood_pressure(ctx: Context, start_date: str, end_date: str) -> str:
         """Get blood pressure data
 
+        Garmin's payload with its keys kept. Its time text names its zone:
+        measurementTimestampGMT ends in Z, and measurementTimestampLocal carries
+        its offset (from its GMT partner, else the profile zone).
+
         Args:
             start_date: Start date in YYYY-MM-DD format
             end_date: End date in YYYY-MM-DD format
@@ -1868,7 +1888,10 @@ def register_tools(app):
             if not bp_data:
                 return f"No blood pressure data found between {start_date} and {end_date}"
 
-            return json.dumps(bp_data, indent=2)
+            client = get_client(ctx)
+            return json.dumps(
+                zone_garmin_times(bp_data, None, profile_time_zone(client)), indent=2
+            )
         except Exception as e:
             return f"Error retrieving blood pressure data: {str(e)}"
 
@@ -2021,7 +2044,10 @@ def register_tools(app):
         dailyNapDTOS[].napStartTimestampGMT, wellnessEpochSPO2DataDTOList[].
         epochTimestamp...). Garmin's *TimestampLocal epochs are the local wall clock
         written as if it were UTC, not real epochs; the *GMT epochs and series
-        timestamps are UTC.
+        timestamps are UTC. On a night the profile zone's clocks change,
+        utcOffsetHours is the offset the night began with, and
+        utcOffsetHoursAfterChange, clockChangeGmt/clockChangeLocal and
+        localTimeZone say when the second one took over.
 
         Args:
             date: Date in YYYY-MM-DD format
@@ -2031,7 +2057,7 @@ def register_tools(app):
             if not sleep_data:
                 return f"No sleep data found for {date}"
 
-            return json.dumps(_label_sleep_payload(sleep_data), indent=2)
+            return json.dumps(_label_sleep_payload(sleep_data, get_client(ctx)), indent=2)
         except Exception as e:
             return f"Error retrieving sleep data: {str(e)}"
 
@@ -2311,13 +2337,16 @@ def register_tools(app):
             # time from the day's own offset (its GMT/local start pair).
             hourly = spo2_data.get('spO2HourlyAverages')
             if hourly:
-                offset = offset_from_pair(
-                    spo2_data.get('startTimestampGMT'), spo2_data.get('startTimestampLocal')
-                ) or offset_from_pair(
-                    spo2_data.get('latestSpO2TimestampGMT'),
-                    spo2_data.get('latestSpO2TimestampLocal'),
+                offset = _own_or(
+                    offset_from_pair(
+                        spo2_data.get('startTimestampGMT'), spo2_data.get('startTimestampLocal')
+                    ),
+                    offset_from_pair(
+                        spo2_data.get('latestSpO2TimestampGMT'),
+                        spo2_data.get('latestSpO2TimestampLocal'),
+                    ),
                 )
-                zone = None if offset else profile_time_zone(get_client(ctx))
+                zone = None if offset is not None else profile_time_zone(get_client(ctx))
                 # On a day the clocks change, each hour by the profile zone.
                 day_zone, change = _day_zone(get_client(ctx), offset,
                                              spo2_data.get('startTimestampGMT'),

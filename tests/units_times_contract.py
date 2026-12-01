@@ -43,6 +43,13 @@ UNLABELLED_TIME_KEYS = {
 
 # Raw Garmin keys holding an unlabelled time that the tool restates, with its
 # zone, under the sibling named here; the raw value stays for fidelity.
+# Curated *_local values that may be a bare wall clock: a record's own local
+# time with nothing beside it to give its offset, written as sent rather than
+# given the profile's zone, which is not where the watch was when travelling
+# (times.put_times).
+ZONELESS_LABELLED_VALUES = {
+}
+
 RAW_RESTATED_BY = {
     "date": "measuredAtLocal",  # body composition: local pseudo-epoch
 }
@@ -85,6 +92,7 @@ NOT_A_TIME_KEYS = {
 _ISO_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
 _EXPLICIT_ZONE = re.compile(r"(Z|[+-]\d{2}:?\d{2}|\sGMT|\sUTC)$")
 _SNAKE = re.compile(r"^[a-z0-9_]+$")
+_UTC_DESIGNATOR = re.compile(r"(Z|[+-]00:?00)$")
 _ZONE_SUFFIXES = ("_gmt", "_local", "_utc")
 # Garmin epochs in milliseconds, 2001-2049.
 _EPOCH_MS = (10**12, 2.5 * 10**12)
@@ -163,6 +171,14 @@ def _walk(node: Any, path: str, swim: bool, offset_in_scope: bool) -> Iterator[s
             for companion, converted in units._companions(key, value, units.STATUTE_US, swim):
                 if converted is not None and companion not in node:
                     yield f"{here}: no {companion} companion"
+        if (
+            isinstance(key, str) and _SNAKE.match(key) and isinstance(value, str)
+            and _ISO_DATETIME.match(value) and key not in ZONELESS_LABELLED_VALUES
+        ):
+            if key.endswith(("_gmt", "_utc")) and not _UTC_DESIGNATOR.search(value):
+                yield f"{here}: {key} {value!r} does not end in Z"
+            elif key.endswith("_local") and not _EXPLICIT_ZONE.search(value):
+                yield f"{here}: {key} {value!r} carries no offset"
         restated = RAW_RESTATED_BY.get(key) in node or node.get("profile_type") == "local_date_time"
         if isinstance(key, str) and _SNAKE.match(key) and not _labelled(key) and not restated:
             if isinstance(value, str) and _ISO_DATETIME.match(value) and not _EXPLICIT_ZONE.search(value):

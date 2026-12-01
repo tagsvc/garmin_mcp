@@ -302,6 +302,20 @@ coverage.
   database. _On merge:_ keep the `_gmt`/`_local` names and do not reintroduce
   a bare time key or a server-clock "today". Pinned by `test_times.py` and
   `test_explicit_times_tools.py`.
+- **A labelled value says what its key says.** A curated `*_gmt` value ends in
+  `Z` and a `*_local` value carries its offset; `tests/units_times_contract.py`
+  checks the values, not only the key names (`ZONELESS_LABELLED_VALUES` would
+  list any exception, with its reason; it is empty). A record's own local
+  clock with nothing beside it stays as sent: the profile zone is not where the
+  watch was when travelling. A reply to a write is the exception that proves
+  it: a weigh-in's local time is in the profile zone because garminconnect
+  puts it there, so its reply carries that offset and the GMT time derived
+  from it. A record offset of zero is the record's own (`_own_or`), never "no
+  offset". Sleep, like the day series, names a clock change in the night
+  (`utcOffsetHoursAfterChange`, `clockChangeGmt`). `profile_time_zone` keeps
+  the zone last read for each Garmin account (by display name), so a refused
+  settings read neither drops local times nor puts "today" on the server's UTC
+  date. Pinned by `tests/integration/test_time_edge_cases.py`.
 - **Timed writes are placed in the profile zone by garminconnect.** For a
   weigh-in, blood pressure, body composition and hydration, garminconnect
   reads a naive time as the profile's zone (its `personal-information`

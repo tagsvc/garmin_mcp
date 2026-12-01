@@ -250,7 +250,9 @@ def _garmin_double():
         "calendarDate": D, "startTimestampGMT": GMT, "startTimestampLocal": LOCAL,
         "endTimestampGMT": "2026-10-27T18:59:00.0", "endTimestampLocal": "2026-10-27T14:59:00.0",
         "duration": 23}]
-    client.get_blood_pressure.return_value = {"measurementSummaries": []}
+    client.get_blood_pressure.return_value = {"measurementSummaries": [{"measurements": [{
+        "systolic": 118, "diastolic": 76, "measurementTimestampLocal": "2026-10-28T07:15:00.0",
+        "measurementTimestampGMT": "2026-10-28T11:15:00.0"}]}]}
     client.get_lifestyle_logging_data.return_value = {"calendarDate": D, "dailyLogsReport": []}
     client.get_full_name.return_value = "Runner"
     client.get_sensors.return_value = [{"deviceName": "HRM", "serialNumber": 1, "batteryLevel": 80}]
