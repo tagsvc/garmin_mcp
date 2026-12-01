@@ -24,7 +24,7 @@ from garmin_mcp.client_resolver import set_global_client
 def app_with_courses(mock_garmin_client):
     """Create a FastMCP app with the courses tools registered."""
     courses.configure(mock_garmin_client)
-    # This fork's tools resolve the client via get_client(ctx); set the global so
+    # This fork's tools resolve the client via get_client(); set the global so
     # the stdio fallback returns the mock in tests (matches the other fixtures).
     set_global_client(mock_garmin_client)
     app = FastMCP("Test Courses")

@@ -114,7 +114,7 @@ class _ResolvingGarminProxy:
     Modules hold a `garmin_client` global set by `configure()`. In stdio mode
     that is one real client. In remote mode there is no single client -- there
     is one per authenticated user. Left as None there, the global would need
-    every tool rewritten to call `get_client(ctx)`, making each upstream merge a
+    every tool rewritten to call `get_client()`, making each upstream merge a
     manual migration in which a missed call site crashes only at runtime.
 
     This proxy removes that split. It holds no client of its own: each attribute

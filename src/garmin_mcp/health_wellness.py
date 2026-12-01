@@ -5,7 +5,6 @@ import json
 import datetime
 from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional, Union
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.profile_settings import profile_settings
 from garmin_mcp.units import account_unit_system, add_account_units, add_gram_masses
@@ -1088,7 +1087,7 @@ def register_tools(app):
     """Register all health and wellness tools with the MCP server app"""
 
     @app.tool()
-    async def get_stats(ctx: Context, date: str) -> str:
+    async def get_stats(date: str) -> str:
         """Get daily activity stats with curated essential metrics
 
         Returns a summary of daily health and activity data including steps,
@@ -1113,7 +1112,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            stats = get_client(ctx).get_stats(date)
+            stats = get_client().get_stats(date)
             if not stats:
                 return f"No stats found for {date}"
 
@@ -1202,7 +1201,7 @@ def register_tools(app):
             put_times(summary, "latest_spo2_time", stats.get('latestSpo2ReadingTimeGmt'),
                       stats.get('latestSpo2ReadingTimeLocal'))
             # On a day the clocks change, the profile zone places it instead.
-            zone, change = _day_zone(get_client(ctx), day_offset,
+            zone, change = _day_zone(get_client(), day_offset,
                                      stats.get('wellnessStartTimeGmt'), stats.get('wellnessEndTimeGmt'))
             if put_times(summary, "latest_respiration_time", stats.get('latestRespirationTimeGMT'),
                          offset=None if change else day_offset, zone=zone if change else None):
@@ -1212,7 +1211,7 @@ def register_tools(app):
             summary = {k: v for k, v in summary.items() if v is not None}
 
             return json.dumps(
-                add_account_units(summary, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(summary, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving stats: {str(e)}"
@@ -1604,7 +1603,7 @@ def register_tools(app):
         return json.dumps(add_account_units(result, account_unit_system(garmin_client)), indent=2)
 
     @app.tool()
-    async def get_user_summary(ctx: Context, date: str) -> str:
+    async def get_user_summary(date: str) -> str:
         """Get user summary data (compatible with garminconnect-ha)
 
         totalDistanceMeters gets totalDistanceMiles (statute) or totalDistanceKm;
@@ -1628,19 +1627,19 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            summary = get_client(ctx).get_user_summary(date)
+            summary = get_client().get_user_summary(date)
             if not summary:
                 return f"No user summary found for {date}"
 
             return json.dumps(
-                add_account_units(_label_daily_summary(summary, get_client(ctx)), account_unit_system(get_client(ctx))),
+                add_account_units(_label_daily_summary(summary, get_client()), account_unit_system(get_client())),
                 indent=2,
             )
         except Exception as e:
             return f"Error retrieving user summary: {str(e)}"
 
     @app.tool()
-    async def get_body_composition(ctx: Context, start_date: str, end_date: Optional[str] = None) -> str:
+    async def get_body_composition(start_date: str, end_date: Optional[str] = None) -> str:
         """Get body composition data for a single date or date range
 
         Each weigh-in also gets measuredAtGmt and measuredAtLocal (ISO). Garmin's
@@ -1656,22 +1655,22 @@ def register_tools(app):
         """
         try:
             if end_date:
-                composition = get_client(ctx).get_body_composition(start_date, end_date)
+                composition = get_client().get_body_composition(start_date, end_date)
                 if not composition:
                     return f"No body composition data found between {start_date} and {end_date}"
             else:
-                composition = get_client(ctx).get_body_composition(start_date)
+                composition = get_client().get_body_composition(start_date)
                 if not composition:
                     return f"No body composition data found for {start_date}"
 
             return json.dumps(
-                _label_body_composition(composition, account_unit_system(get_client(ctx))), indent=2
+                _label_body_composition(composition, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving body composition data: {str(e)}"
 
     @app.tool()
-    async def get_stats_and_body(ctx: Context, date: str) -> str:
+    async def get_stats_and_body(date: str) -> str:
         """Get stats and body composition data
 
         Distance and floor heights get account-unit companions as in
@@ -1696,19 +1695,19 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_stats_and_body(date)
+            data = get_client().get_stats_and_body(date)
             if not data:
                 return f"No stats and body composition data found for {date}"
 
-            unit_system = account_unit_system(get_client(ctx))
+            unit_system = account_unit_system(get_client())
             add_gram_masses(data, _GRAM_MASS_KEYS, unit_system)
-            _label_daily_summary(data, get_client(ctx))
+            _label_daily_summary(data, get_client())
             return json.dumps(add_account_units(data, unit_system), indent=2)
         except Exception as e:
             return f"Error retrieving stats and body composition data: {str(e)}"
 
     @app.tool()
-    async def get_steps_data(ctx: Context, date: str) -> str:
+    async def get_steps_data(date: str) -> str:
         """Get detailed steps data with 15-minute intervals
 
         Note: This returns full interval data (~14KB). For a compact summary,
@@ -1722,16 +1721,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            steps_data = get_client(ctx).get_steps_data(date)
+            steps_data = get_client().get_steps_data(date)
             if not steps_data:
                 return f"No steps data found for {date}"
 
-            return json.dumps(_label_steps(steps_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_steps(steps_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving steps data: {str(e)}"
 
     @app.tool()
-    async def get_daily_steps(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_daily_steps(start_date: str, end_date: str) -> str:
         """Get steps data for a date range
 
         Each day's totalDistance (meters) gets totalDistanceMiles (statute) or
@@ -1742,18 +1741,18 @@ def register_tools(app):
             end_date: End date in YYYY-MM-DD format
         """
         try:
-            steps_data = get_client(ctx).get_daily_steps(start_date, end_date)
+            steps_data = get_client().get_daily_steps(start_date, end_date)
             if not steps_data:
                 return f"No daily steps data found between {start_date} and {end_date}"
 
             return json.dumps(
-                add_account_units(steps_data, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(steps_data, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving daily steps data: {str(e)}"
 
     @app.tool()
-    async def get_training_readiness(ctx: Context, date: str) -> str:
+    async def get_training_readiness(date: str) -> str:
         """Get training readiness data with curated metrics
 
         Returns training readiness score and contributing factors.
@@ -1779,7 +1778,7 @@ def register_tools(app):
 
     @app.tool()
     async def get_body_battery(
-        ctx: Context, start_date: str, end_date: str, raw: bool = False
+        start_date: str, end_date: str, raw: bool = False
     ) -> str:
         """Get body battery data with events
 
@@ -1804,7 +1803,7 @@ def register_tools(app):
                 which leaves fields out. For checking what the summary omits.
         """
         try:
-            battery_data = get_client(ctx).get_body_battery(start_date, end_date)
+            battery_data = get_client().get_body_battery(start_date, end_date)
             if not battery_data:
                 return f"No body battery data found between {start_date} and {end_date}"
             if raw:
@@ -1817,7 +1816,7 @@ def register_tools(app):
                     "date": day.get('date'),
                     "charged": day.get('charged'),
                     "drained": day.get('drained'),
-                    **_battery_day_levels(day, get_client(ctx)),
+                    **_battery_day_levels(day, get_client()),
 
                     # Curate activity events
                     "events": []
@@ -1833,7 +1832,7 @@ def register_tools(app):
                     # the "Gmt" dropped, so a 2:37 PM run reads as 6:37 PM. Each
                     # event carries its own offset (timezoneOffset, ms).
                     offset = offset_from_ms(event.get('timezoneOffset'))
-                    zone = None if offset else profile_time_zone(get_client(ctx))
+                    zone = None if offset else profile_time_zone(get_client())
                     if put_times(
                         curated_event, "start_time", event.get('eventStartTimeGmt'),
                         offset=offset, zone=zone,
@@ -1851,7 +1850,7 @@ def register_tools(app):
             return f"Error retrieving body battery data: {str(e)}"
 
     @app.tool()
-    async def get_body_battery_events(ctx: Context, date: str) -> str:
+    async def get_body_battery_events(date: str) -> str:
         """Get body battery events data
 
         Garmin's payload with its keys kept, plus event.eventStartTimeLocal and
@@ -1863,7 +1862,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            events = get_client(ctx).get_body_battery_events(date)
+            events = get_client().get_body_battery_events(date)
             if not events:
                 return f"No body battery events found for {date}"
 
@@ -1872,7 +1871,7 @@ def register_tools(app):
             return f"Error retrieving body battery events: {str(e)}"
 
     @app.tool()
-    async def get_blood_pressure(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_blood_pressure(start_date: str, end_date: str) -> str:
         """Get blood pressure data
 
         Garmin's payload with its keys kept. Its time text names its zone:
@@ -1884,11 +1883,11 @@ def register_tools(app):
             end_date: End date in YYYY-MM-DD format
         """
         try:
-            bp_data = get_client(ctx).get_blood_pressure(start_date, end_date)
+            bp_data = get_client().get_blood_pressure(start_date, end_date)
             if not bp_data:
                 return f"No blood pressure data found between {start_date} and {end_date}"
 
-            client = get_client(ctx)
+            client = get_client()
             return json.dumps(
                 zone_garmin_times(bp_data, None, profile_time_zone(client)), indent=2
             )
@@ -1896,7 +1895,7 @@ def register_tools(app):
             return f"Error retrieving blood pressure data: {str(e)}"
 
     @app.tool()
-    async def get_floors(ctx: Context, date: str) -> str:
+    async def get_floors(date: str) -> str:
         """Get floors climbed data
 
         floorValuesArray times are GMT and end in Z; add utcOffsetHours (the
@@ -1909,23 +1908,23 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            floors_data = get_client(ctx).get_floors(date)
+            floors_data = get_client().get_floors(date)
             if not floors_data:
                 return f"No floors data found for {date}"
 
-            return json.dumps(_label_day_series(floors_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_day_series(floors_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving floors data: {str(e)}"
 
     @app.tool()
-    async def get_rhr_day(ctx: Context, date: str) -> str:
+    async def get_rhr_day(date: str) -> str:
         """Get resting heart rate data
 
         Args:
             date: Date in YYYY-MM-DD format
         """
         try:
-            rhr_data = get_client(ctx).get_rhr_day(date)
+            rhr_data = get_client().get_rhr_day(date)
             if not rhr_data:
                 return f"No resting heart rate data found for {date}"
 
@@ -1934,7 +1933,7 @@ def register_tools(app):
             return f"Error retrieving resting heart rate data: {str(e)}"
 
     @app.tool()
-    async def get_heart_rates(ctx: Context, date: str) -> str:
+    async def get_heart_rates(date: str) -> str:
         """Get full heart rate time-series data
 
         Note: This returns detailed 2-minute interval data (~25KB).
@@ -1953,16 +1952,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            hr_data = get_client(ctx).get_heart_rates(date)
+            hr_data = get_client().get_heart_rates(date)
             if not hr_data:
                 return f"No heart rate data found for {date}"
 
-            return json.dumps(_label_day_series(hr_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_day_series(hr_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving heart rate data: {str(e)}"
 
     @app.tool()
-    async def get_heart_rates_summary(ctx: Context, date: str) -> str:
+    async def get_heart_rates_summary(date: str) -> str:
         """Get heart rate summary with essential metrics (lightweight version)
 
         Returns a compact summary (~500 bytes) instead of full time-series data (~25KB).
@@ -1972,7 +1971,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            hr_data = get_client(ctx).get_heart_rates(date)
+            hr_data = get_client().get_heart_rates(date)
             if not hr_data:
                 return f"No heart rate data found for {date}"
 
@@ -2010,7 +2009,7 @@ def register_tools(app):
             return f"Error retrieving heart rate summary: {str(e)}"
 
     @app.tool()
-    async def get_hydration_data(ctx: Context, date: str) -> str:
+    async def get_hydration_data(date: str) -> str:
         """Get hydration data
 
         Volumes are milliliters (*InML). When the Garmin profile's hydration unit
@@ -2023,16 +2022,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            hydration_data = get_client(ctx).get_hydration_data(date)
+            hydration_data = get_client().get_hydration_data(date)
             if not hydration_data:
                 return f"No hydration data found for {date}"
 
-            return json.dumps(_label_hydration(hydration_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_hydration(hydration_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving hydration data: {str(e)}"
 
     @app.tool()
-    async def get_sleep_data(ctx: Context, date: str) -> str:
+    async def get_sleep_data(date: str) -> str:
         """Get full sleep data with all details
 
         Note: This returns detailed sleep data (~50KB).
@@ -2053,16 +2052,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            sleep_data = get_client(ctx).get_sleep_data(date)
+            sleep_data = get_client().get_sleep_data(date)
             if not sleep_data:
                 return f"No sleep data found for {date}"
 
-            return json.dumps(_label_sleep_payload(sleep_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_sleep_payload(sleep_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving sleep data: {str(e)}"
 
     @app.tool()
-    async def get_sleep_summary(ctx: Context, date: str) -> str:
+    async def get_sleep_summary(date: str) -> str:
         """Get sleep summary with only essential metrics (lightweight version)
 
         This endpoint returns a compact summary of sleep data (~1 KB) instead of
@@ -2090,7 +2089,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            sleep_data = get_client(ctx).get_sleep_data(date)
+            sleep_data = get_client().get_sleep_data(date)
             if not sleep_data:
                 return f"No sleep summary found for {date}"
 
@@ -2098,7 +2097,7 @@ def register_tools(app):
 
             # Decimal hours get h:mm text: 6.37 h is 6:22.
             return json.dumps(
-                add_account_units(summary, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(summary, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving sleep summary: {str(e)}"
@@ -2165,7 +2164,7 @@ def register_tools(app):
         }, account_unit_system(garmin_client)), indent=2)
 
     @app.tool()
-    async def get_stress_data(ctx: Context, date: str) -> str:
+    async def get_stress_data(date: str) -> str:
         """Get full stress time-series data
 
         Note: This returns detailed interval data (~35KB) including body battery.
@@ -2184,16 +2183,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            stress_data = get_client(ctx).get_stress_data(date)
+            stress_data = get_client().get_stress_data(date)
             if not stress_data:
                 return f"No stress data found for {date}"
 
-            return json.dumps(_label_day_series(stress_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_day_series(stress_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving stress data: {str(e)}"
 
     @app.tool()
-    async def get_stress_summary(ctx: Context, date: str) -> str:
+    async def get_stress_summary(date: str) -> str:
         """Get stress summary with essential metrics (lightweight version)
 
         Returns a compact summary (~400 bytes) instead of full time-series data (~35KB).
@@ -2203,7 +2202,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            stress_data = get_client(ctx).get_stress_data(date)
+            stress_data = get_client().get_stress_data(date)
             if not stress_data:
                 return f"No stress data found for {date}"
 
@@ -2242,7 +2241,7 @@ def register_tools(app):
             return f"Error retrieving stress summary: {str(e)}"
 
     @app.tool()
-    async def get_respiration_data(ctx: Context, date: str) -> str:
+    async def get_respiration_data(date: str) -> str:
         """Get full respiration time-series data
 
         Note: This returns detailed interval data (~20KB).
@@ -2261,16 +2260,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            respiration_data = get_client(ctx).get_respiration_data(date)
+            respiration_data = get_client().get_respiration_data(date)
             if not respiration_data:
                 return f"No respiration data found for {date}"
 
-            return json.dumps(_label_day_series(respiration_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_day_series(respiration_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving respiration data: {str(e)}"
 
     @app.tool()
-    async def get_respiration_summary(ctx: Context, date: str) -> str:
+    async def get_respiration_summary(date: str) -> str:
         """Get respiration summary with essential metrics (lightweight version)
 
         Returns a compact summary (~300 bytes) instead of full time-series data (~20KB).
@@ -2279,7 +2278,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            resp_data = get_client(ctx).get_respiration_data(date)
+            resp_data = get_client().get_respiration_data(date)
             if not resp_data:
                 return f"No respiration data found for {date}"
 
@@ -2299,7 +2298,7 @@ def register_tools(app):
             return f"Error retrieving respiration summary: {str(e)}"
 
     @app.tool()
-    async def get_spo2_data(ctx: Context, date: str) -> str:
+    async def get_spo2_data(date: str) -> str:
         """Get SpO2 (blood oxygen) data
 
         latest_reading_time_gmt/_local are explicit; hourly_averages rows carry
@@ -2310,7 +2309,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            spo2_data = get_client(ctx).get_spo2_data(date)
+            spo2_data = get_client().get_spo2_data(date)
             if not spo2_data:
                 return f"No SpO2 data found for {date}"
 
@@ -2346,9 +2345,9 @@ def register_tools(app):
                         spo2_data.get('latestSpO2TimestampLocal'),
                     ),
                 )
-                zone = None if offset is not None else profile_time_zone(get_client(ctx))
+                zone = None if offset is not None else profile_time_zone(get_client())
                 # On a day the clocks change, each hour by the profile zone.
-                day_zone, change = _day_zone(get_client(ctx), offset,
+                day_zone, change = _day_zone(get_client(), offset,
                                              spo2_data.get('startTimestampGMT'),
                                              spo2_data.get('endTimestampGMT'))
                 if change:
@@ -2372,7 +2371,7 @@ def register_tools(app):
             return f"Error retrieving SpO2 data: {str(e)}"
 
     @app.tool()
-    async def get_all_day_stress(ctx: Context, date: str) -> str:
+    async def get_all_day_stress(date: str) -> str:
         """Get all-day stress data
 
         Series timestamps are UTC epoch milliseconds; add utcOffsetHours (the
@@ -2388,16 +2387,16 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            stress_data = get_client(ctx).get_all_day_stress(date)
+            stress_data = get_client().get_all_day_stress(date)
             if not stress_data:
                 return f"No all-day stress data found for {date}"
 
-            return json.dumps(_label_day_series(stress_data, get_client(ctx)), indent=2)
+            return json.dumps(_label_day_series(stress_data, get_client()), indent=2)
         except Exception as e:
             return f"Error retrieving all-day stress data: {str(e)}"
 
     @app.tool()
-    async def get_all_day_events(ctx: Context, date: str) -> str:
+    async def get_all_day_events(date: str) -> str:
         """Get daily wellness events data
 
         Garmin's GMT/Local pairs are given their zone in place: *GMT values end
@@ -2407,7 +2406,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            events = get_client(ctx).get_all_day_events(date)
+            events = get_client().get_all_day_events(date)
             if not events:
                 return f"No daily wellness events found for {date}"
 
@@ -2416,7 +2415,7 @@ def register_tools(app):
             return f"Error retrieving daily wellness events: {str(e)}"
 
     @app.tool()
-    async def get_lifestyle_logging_data(ctx: Context, date: str) -> str:
+    async def get_lifestyle_logging_data(date: str) -> str:
         """Get lifestyle logging data for a specific date
 
         Returns lifestyle logging data which allows users to track behaviors
@@ -2426,7 +2425,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_lifestyle_logging_data(date)
+            data = get_client().get_lifestyle_logging_data(date)
             if not data:
                 return f"No lifestyle logging data found for {date}"
 
@@ -2435,7 +2434,7 @@ def register_tools(app):
             return f"Error retrieving lifestyle logging data: {str(e)}"
 
     @app.tool()
-    async def get_weekly_steps(ctx: Context, end_date: str, weeks: int = 4) -> str:
+    async def get_weekly_steps(end_date: str, weeks: int = 4) -> str:
         """Get weekly step data aggregates
 
         Returns weekly step totals for the specified number of weeks ending at end_date.
@@ -2451,7 +2450,7 @@ def register_tools(app):
         """
         try:
             weeks = min(weeks, 52)  # Cap at 52 weeks
-            weekly_data = get_client(ctx).get_weekly_steps(end_date, weeks)
+            weekly_data = get_client().get_weekly_steps(end_date, weeks)
             if not weekly_data:
                 return f"No weekly steps data found for {weeks} weeks ending {end_date}"
 
@@ -2483,7 +2482,7 @@ def register_tools(app):
                         "weeks_returned": len(curated_weeks),
                         "weekly_data": curated_weeks,
                     },
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                 ),
                 indent=2,
             )
@@ -2491,7 +2490,7 @@ def register_tools(app):
             return f"Error retrieving weekly steps data: {str(e)}"
 
     @app.tool()
-    async def get_weekly_stress(ctx: Context, end_date: str, weeks: int = 4) -> str:
+    async def get_weekly_stress(end_date: str, weeks: int = 4) -> str:
         """Get weekly stress data aggregates
 
         Returns weekly stress values for the specified number of weeks ending at end_date.
@@ -2505,7 +2504,7 @@ def register_tools(app):
         """
         try:
             weeks = min(weeks, 52)  # Cap at 52 weeks
-            weekly_data = get_client(ctx).get_weekly_stress(end_date, weeks)
+            weekly_data = get_client().get_weekly_stress(end_date, weeks)
             if not weekly_data:
                 return f"No weekly stress data found for {weeks} weeks ending {end_date}"
 
@@ -2537,7 +2536,7 @@ def register_tools(app):
             return f"Error retrieving weekly stress data: {str(e)}"
 
     @app.tool()
-    async def get_weekly_intensity_minutes(ctx: Context, end_date: str, weeks: int = 4) -> str:
+    async def get_weekly_intensity_minutes(end_date: str, weeks: int = 4) -> str:
         """Get weekly intensity minutes data aggregates
 
         Returns weekly intensity minutes (moderate and vigorous) for the specified
@@ -2564,7 +2563,7 @@ def register_tools(app):
             start_dt = end_dt - datetime.timedelta(days=(weeks * 7) - 1)
             start_date = start_dt.strftime("%Y-%m-%d")
 
-            weekly_data = get_client(ctx).get_weekly_intensity_minutes(start_date, end_date)
+            weekly_data = get_client().get_weekly_intensity_minutes(start_date, end_date)
             if not weekly_data:
                 return f"No weekly intensity minutes data found for {weeks} weeks ending {end_date}"
 
@@ -2610,7 +2609,7 @@ def register_tools(app):
             return f"Error retrieving weekly intensity minutes data: {str(e)}"
 
     @app.tool()
-    async def get_morning_training_readiness(ctx: Context, date: str) -> str:
+    async def get_morning_training_readiness(date: str) -> str:
         """Get morning training readiness score
 
         Returns the morning training readiness assessment, which evaluates
@@ -2624,7 +2623,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            readiness = get_client(ctx).get_morning_training_readiness(date)
+            readiness = get_client().get_morning_training_readiness(date)
             if not readiness:
                 return f"No morning training readiness data found for {date}"
 
@@ -2633,13 +2632,13 @@ def register_tools(app):
             curated.setdefault("date", date)
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving morning training readiness: {str(e)}"
 
     @app.tool()
-    async def get_health_status(ctx: Context, date: str) -> str:
+    async def get_health_status(date: str) -> str:
         """Get health status summary comparing sleep metrics against your normal ranges
 
         Returns health status for the given date with metrics including:
@@ -2658,7 +2657,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             data = client.connectapi(
                 f"/healthstatus-service/healthstatus/summary/{date}"
             )
@@ -2705,7 +2704,7 @@ def register_tools(app):
             return f"Error retrieving health status: {str(e)}"
 
     @app.tool()
-    async def get_health_status_range(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_health_status_range(start_date: str, end_date: str) -> str:
         """Get health status summaries for a date range
 
         Returns daily health status data for each day in the range, with metrics
@@ -2716,7 +2715,7 @@ def register_tools(app):
             end_date: End date in YYYY-MM-DD format
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             data = client.connectapi(
                 f"/healthstatus-service/healthstatus/summary/{start_date}/{end_date}"
             )

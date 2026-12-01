@@ -663,29 +663,24 @@ git push -u origin sync-upstream-$(date +%Y%m%d)
 **Conflict-prone files** (this fork customized them, so upstream edits here often
 collide): `src/garmin_mcp/__init__.py`, `remote.py`, `oauth_provider.py`,
 `config.py`, `token_utils.py`, `session_manager.py`, `pyproject.toml`,
-`Dockerfile.remote`. Add to those the **tool modules**, which conflict on most
-syncs for the reason below: `health_wellness.py`,
-`nutrition.py`, `courses.py`, `training.py`, `workouts.py`.
+`Dockerfile.remote`. Add to those the **tool modules** where this fork rewrote
+tool bodies (units and times, curation): `health_wellness.py`,
+`nutrition.py`, `courses.py`, `training.py`, `workouts.py`,
+`activity_management.py`, `activity_analysis.py`, `weight_management.py`.
 
-**The recurring conflict, and how to resolve it.** Most conflicts in the tool
-modules are the same shape and are not real disagreements. Upstream inserts a
-new tool immediately *before* an existing one, and the existing one's signature
-differs here because this fork threads `ctx` into it. Git sees the new tool and
-the changed signature line as one overlapping hunk:
-
-```
-<<<<<<< HEAD
-    async def get_user_summary(ctx: Context, date: str) -> str:     <- ours
-=======
-    ...upstream's entire new tool...
-    async def get_user_summary(date: str) -> str:                   <- theirs
->>>>>>> upstream/main
-```
-
-The resolution is mechanical: **take upstream's block, drop its last line, and
-restore our signature line.** Nothing else in the hunk is in dispute. Judge each
-hunk before applying it though: a hunk of the same shape can also carry a genuine
-upstream bug fix, which has to be taken whole.
+**Tool signatures are upstream's.** A tool takes `ctx` only when it uses it
+for more than finding the caller's client: `get_client()` reads the caller
+from the request's contextvar and ignores any `ctx`. So an upstream tool keeps
+upstream's signature line, and upstream inserting a new tool before an existing
+one merges cleanly instead of overlapping that line. 154 of upstream's 158
+tools have upstream's exact parameters; the other four take parameters this
+fork adds (`get_activity_fit_messages`, `create_manual_activity`,
+`upload_course`, `get_body_battery`). The analytics report tools keep `ctx`
+for the caller's user id. `tests/unit/test_tool_signatures.py` fails on a tool
+whose `ctx` is used for nothing else. Tool bodies still call `get_client()`
+where upstream writes `garmin_client`: through the module proxy every call
+would gain the stdio server's call timeout and error hints ("Re-run
+'garmin-mcp-auth'"), which are wrong advice on the remote server.
 
 **Watch items during conflict resolution:**
 

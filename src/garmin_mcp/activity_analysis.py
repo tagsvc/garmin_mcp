@@ -29,8 +29,6 @@ except ImportError:
     FIT_FIELD_TYPES = {}
     FITPARSE_AVAILABLE = False
 
-from mcp.server.fastmcp import Context
-
 from garmin_mcp.client_resolver import get_client, is_remote_mode
 from garmin_mcp.times import gmt_iso, offset_from_pair, profile_time_zone, put_times
 from garmin_mcp.units import account_unit_system, add_account_units
@@ -2854,7 +2852,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_activity_fit_data(
-        ctx: Context,
         activity_id: Union[int, str],
         include_records: bool = False,
     ) -> str:
@@ -2948,7 +2945,7 @@ def register_tools(app):
 
             parsed["activity_id"] = activity_id
             offset = parsed.pop("_utc_offset", None)
-            zone = None if offset is not None else profile_time_zone(get_client(ctx))
+            zone = None if offset is not None else profile_time_zone(get_client())
             if _label_fit_times(parsed, offset, zone):
                 parsed["local_time_zone"] = zone
 
@@ -2978,7 +2975,7 @@ def register_tools(app):
                             climb["avg_w_per_kg"] = round(climb_w / weight_kg, 2)
 
             text = json.dumps(
-                add_account_units(parsed, account_unit_system(get_client(ctx))),
+                add_account_units(parsed, account_unit_system(get_client())),
                 indent=2,
                 default=str,
             )
@@ -2999,7 +2996,7 @@ def register_tools(app):
                     ),
                 }
                 text = json.dumps(
-                    add_account_units(parsed, account_unit_system(get_client(ctx))),
+                    add_account_units(parsed, account_unit_system(get_client())),
                     indent=2,
                     default=str,
                 )
@@ -3010,7 +3007,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_power_duration_curve(
-        ctx: Context,
         num_activities: int = 20,
         activity_type: str = "cycling",
     ) -> str:
@@ -3135,7 +3131,6 @@ def register_tools(app):
 
     @app.tool()
     async def download_activity_file(
-        ctx: Context,
         activity_id: Union[int, str],
         format: str = "fit",
         output_dir: Optional[str] = None,
@@ -3186,7 +3181,7 @@ def register_tools(app):
                             "contents are returned as base64 instead."
                         ),
                     }, indent=2)
-                return _download_as_base64(get_client(ctx), activity_id, fmt, format_map)
+                return _download_as_base64(get_client(), activity_id, fmt, format_map)
 
             download_dir = _resolve_download_dir(output_dir)
             if download_dir is None:
@@ -3205,7 +3200,7 @@ def register_tools(app):
             activity_id = int(activity_id)
             os.makedirs(download_dir, exist_ok=True)
 
-            data = get_client(ctx).download_activity(
+            data = get_client().download_activity(
                 activity_id, dl_fmt=format_map[fmt]
             )
             if not data:

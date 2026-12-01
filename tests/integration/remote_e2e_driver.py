@@ -25,7 +25,7 @@ class FakeGarmin:
     def __init__(self, name, ftp):
         self.name, self.ftp = name, ftp
 
-    def get_full_name(self):  # used via get_client(ctx)
+    def get_full_name(self):  # used via get_client()
         return self.name
 
     def get_cycling_ftp(self):  # used via the module-level garmin_client proxy

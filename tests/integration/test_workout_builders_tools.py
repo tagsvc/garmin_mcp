@@ -18,7 +18,7 @@ def app_with_builders(mock_garmin_client):
 
     Also configures `workouts` because workout_builders.schedule_week reuses
     the `_is_already_scheduled` helper defined there; the per-request client
-    resolved via get_client(ctx) is passed into it, so the resolver global
+    resolved via get_client() is passed into it, so the resolver global
     must point at the same mock for the helper to see the right state.
     """
     # Default: pre-check finds no existing schedules so the POST path runs.

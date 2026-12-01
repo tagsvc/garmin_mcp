@@ -6,7 +6,6 @@ import datetime
 import re
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import gmt_iso, local_from_zone, profile_time_zone
 from garmin_mcp.units import (
@@ -198,25 +197,25 @@ def register_tools(app):
     """Register all user profile tools with the MCP server app"""
 
     @app.tool()
-    async def get_full_name(ctx: Context) -> str:
+    async def get_full_name() -> str:
         """Get user's full name from profile"""
         try:
-            full_name = get_client(ctx).get_full_name()
+            full_name = get_client().get_full_name()
             return json.dumps({"full_name": full_name}, indent=2)
         except Exception as e:
             return f"Error retrieving user's full name: {str(e)}"
 
     @app.tool()
-    async def get_unit_system(ctx: Context) -> str:
+    async def get_unit_system() -> str:
         """Get user's preferred unit system from profile"""
         try:
-            unit_system = get_client(ctx).get_unit_system()
+            unit_system = get_client().get_unit_system()
             return json.dumps({"unit_system": unit_system}, indent=2)
         except Exception as e:
             return f"Error retrieving unit system: {str(e)}"
 
     @app.tool()
-    async def get_user_profile(ctx: Context) -> str:
+    async def get_user_profile() -> str:
         """Get user profile information
 
         Garmin's userData units are added beside them: weight is grams (weightLb
@@ -228,14 +227,14 @@ def register_tools(app):
         moment in the Garmin profile's time zone, named in localTimeZone).
         """
         try:
-            profile = get_client(ctx).get_user_profile()
+            profile = get_client().get_user_profile()
             if not profile:
                 return "No user profile information found."
             return json.dumps(
                 _label_profile(
                     profile,
-                    account_unit_system(get_client(ctx)),
-                    profile_time_zone(get_client(ctx)),
+                    account_unit_system(get_client()),
+                    profile_time_zone(get_client()),
                 ),
                 indent=2,
             )
@@ -243,10 +242,10 @@ def register_tools(app):
             return f"Error retrieving user profile: {str(e)}"
 
     @app.tool()
-    async def get_userprofile_settings(ctx: Context) -> str:
+    async def get_userprofile_settings() -> str:
         """Get user profile settings"""
         try:
-            settings = get_client(ctx).get_userprofile_settings()
+            settings = get_client().get_userprofile_settings()
             if not settings:
                 return "No user profile settings found."
             return json.dumps(settings, indent=2)
@@ -427,7 +426,7 @@ def register_tools(app):
             return tracker.error(e)
 
     @app.tool()
-    async def get_power_zones(ctx: Context, sport: Optional[str] = None) -> str:
+    async def get_power_zones(sport: Optional[str] = None) -> str:
         """Get the user's power training zones (FORK), per sport.
 
         Each sport gives its FTP (ftp_watts) and zones, each from_watts to
@@ -440,7 +439,7 @@ def register_tools(app):
                    cross_country_skiing); every sport when omitted.
         """
         try:
-            data = get_client(ctx).get_power_zones()
+            data = get_client().get_power_zones()
             entries = [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
             if sport:
                 key = sport.strip().upper().replace(" ", "_")

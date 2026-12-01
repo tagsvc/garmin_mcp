@@ -8,7 +8,6 @@ import sys
 import datetime
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import first_day_of_week
 from garmin_mcp.units import account_unit_system, add_account_units, parse_pace
@@ -1012,7 +1011,7 @@ def register_tools(app):
     """Register all workout-related tools with the MCP server app"""
 
     @app.tool()
-    async def get_workouts(ctx: Context) -> str:
+    async def get_workouts() -> str:
         """Get all workouts with curated summary list
 
         Returns a count and list of workout summaries with essential metadata only.
@@ -1033,13 +1032,13 @@ def register_tools(app):
             }
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving workouts: {str(e)}"
 
     @app.tool()
-    async def get_workout_by_id(ctx: Context, workout_id: Union[int, str], raw: bool = False) -> str:
+    async def get_workout_by_id(workout_id: Union[int, str], raw: bool = False) -> str:
         """Get detailed information for a specific workout
 
         Returns workout details including segments and step structure.
@@ -1073,10 +1072,10 @@ def register_tools(app):
             if is_uuid:
                 # Training plan / Garmin Coach workout - use fbt-adaptive endpoint
                 url = f"workout-service/fbt-adaptive/{workout_id_str}"
-                workout = get_client(ctx).connectapi(url)
+                workout = get_client().connectapi(url)
             else:
                 # Regular workout - use standard endpoint
-                workout = get_client(ctx).get_workout_by_id(int(workout_id_str))
+                workout = get_client().get_workout_by_id(int(workout_id_str))
 
             if not workout:
                 return f"No workout found with ID {workout_id_str}."
@@ -1087,13 +1086,13 @@ def register_tools(app):
             # Return curated details with segments
             curated = _curate_workout_details(workout)
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving workout: {str(e)}"
 
     @app.tool()
-    async def download_workout(ctx: Context, workout_id: int) -> str:
+    async def download_workout(workout_id: int) -> str:
         """Download a workout as a FIT file
 
         Downloads the workout in FIT format. The binary data cannot be returned
@@ -1103,7 +1102,7 @@ def register_tools(app):
             workout_id: ID of the workout to download
         """
         try:
-            workout_data = get_client(ctx).download_workout(workout_id)
+            workout_data = get_client().download_workout(workout_id)
             if not workout_data:
                 return f"No workout data found for workout with ID {workout_id}."
 
@@ -1119,7 +1118,7 @@ def register_tools(app):
             return f"Error downloading workout: {str(e)}"
 
     @app.tool()
-    async def upload_workout(ctx: Context, workout_data: dict) -> str:
+    async def upload_workout(workout_data: dict) -> str:
         """Upload a workout from JSON data
 
         Creates a new workout in Garmin Connect from structured workout data.
@@ -1251,7 +1250,7 @@ def register_tools(app):
             _validate_target_type_steps(workout_data)
 
             # Pass dict directly - library handles conversion
-            result = get_client(ctx).upload_workout(workout_data)
+            result = get_client().upload_workout(workout_data)
 
             # Curate the response
             if isinstance(result, dict):
@@ -1270,7 +1269,7 @@ def register_tools(app):
             return f"Error uploading workout: {str(e)}"
 
     @app.tool()
-    async def upload_workouts(ctx: Context, workouts: list[dict]) -> str:
+    async def upload_workouts(workouts: list[dict]) -> str:
         """Upload multiple workouts from JSON data in a single call
 
         Creates multiple new workouts in Garmin Connect. Each item in the list
@@ -1339,7 +1338,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def delete_workout(ctx: Context, workout_id: int, confirm: bool = False) -> str:
+    async def delete_workout(workout_id: int, confirm: bool = False) -> str:
         """Delete a workout from Garmin Connect
 
         Permanently removes a workout from your Garmin Connect workout library.
@@ -1390,7 +1389,7 @@ def register_tools(app):
             }, indent=2)
 
     @app.tool()
-    async def delete_workouts(ctx: Context, workout_ids: list[int], confirm: bool = False) -> str:
+    async def delete_workouts(workout_ids: list[int], confirm: bool = False) -> str:
         """Delete multiple workouts from Garmin Connect in a single call
 
         Permanently removes multiple workouts from your Garmin Connect workout library.
@@ -1451,7 +1450,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def get_scheduled_workouts(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_scheduled_workouts(start_date: str, end_date: str) -> str:
         """Get scheduled workouts between two dates with curated summary list
 
         Returns workouts that have been scheduled on the Garmin Connect calendar,
@@ -1471,7 +1470,7 @@ def register_tools(app):
             query = {
                 "query": f'query{{workoutScheduleSummariesScalar(startDate:"{start_date}", endDate:"{end_date}")}}'
             }
-            result = get_client(ctx).query_garmin_graphql(query)
+            result = get_client().query_garmin_graphql(query)
 
             if not result or "data" not in result:
                 return "No scheduled workouts found or error querying data."
@@ -1492,13 +1491,13 @@ def register_tools(app):
             }
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving scheduled workouts: {str(e)}"
 
     @app.tool()
-    async def get_garmin_coach_workouts(ctx: Context, calendar_date: str) -> str:
+    async def get_garmin_coach_workouts(calendar_date: str) -> str:
         """Get Garmin Coach workouts around the given date
 
         Returns workouts from the active Garmin Coach/training plan, including
@@ -1542,7 +1541,7 @@ def register_tools(app):
             return f"Error retrieving Garmin Coach workouts: {str(e)}"
 
     @app.tool()
-    async def get_training_plan_workouts(ctx: Context, calendar_date: str) -> str:
+    async def get_training_plan_workouts(calendar_date: str) -> str:
         """Compatibility alias for get_garmin_coach_workouts
 
         Prefer get_garmin_coach_workouts for new requests. This legacy tool
@@ -1564,7 +1563,7 @@ def register_tools(app):
             return f"Error retrieving training plan workouts: {str(e)}"
 
     @app.tool()
-    async def schedule_workout(ctx: Context, workout_id: int, calendar_date: str) -> str:
+    async def schedule_workout(workout_id: int, calendar_date: str) -> str:
         """Schedule a workout to a specific calendar date
 
         This adds an existing workout from your Garmin workout library
@@ -1628,7 +1627,7 @@ def register_tools(app):
             return f"Error scheduling workout: {str(e)}"
 
     @app.tool()
-    async def schedule_workouts(ctx: Context, schedules: list[dict]) -> str:
+    async def schedule_workouts(schedules: list[dict]) -> str:
         """Schedule multiple workouts to specific calendar dates
 
         This adds workouts to your Garmin Connect calendar in a single call.
@@ -1845,7 +1844,7 @@ def register_tools(app):
             }, indent=2)
 
     @app.tool()
-    async def unschedule_workout(ctx: Context, scheduled_workout_id: int) -> str:
+    async def unschedule_workout(scheduled_workout_id: int) -> str:
         """Remove a scheduled workout from the Garmin Connect calendar
 
         Deletes a calendar entry without deleting the underlying workout
@@ -1871,7 +1870,7 @@ def register_tools(app):
             # returns a dict ({}), not a Response, so we rely on exceptions to
             # signal failure rather than checking a status code — same pattern
             # as delete_workout.
-            get_client(ctx).unschedule_workout(scheduled_workout_id)
+            get_client().unschedule_workout(scheduled_workout_id)
             return json.dumps({
                 "status": "success",
                 "scheduled_workout_id": scheduled_workout_id,
@@ -1885,7 +1884,7 @@ def register_tools(app):
             }, indent=2)
 
     @app.tool()
-    async def unschedule_workouts(ctx: Context, scheduled_workout_ids: list[int]) -> str:
+    async def unschedule_workouts(scheduled_workout_ids: list[int]) -> str:
         """Remove multiple scheduled workouts from the Garmin Connect calendar
 
         Deletes multiple calendar entries in a single call. The underlying
@@ -1901,7 +1900,7 @@ def register_tools(app):
         Args:
             scheduled_workout_ids: List of calendar-entry ids from get_scheduled_workouts
         """
-        client = get_client(ctx)
+        client = get_client()
         results = []
         for scheduled_workout_id in scheduled_workout_ids:
             try:
@@ -1930,7 +1929,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def get_coach_plan_details(ctx: Context, plan_id: Union[int, str]) -> str:
+    async def get_coach_plan_details(plan_id: Union[int, str]) -> str:
         """Get the goal, schedule and coach behind an adaptive Garmin Coach plan.
 
         Returns the plan's target race and goal time, Garmin's own confidence
@@ -1958,7 +1957,7 @@ def register_tools(app):
             # its fbt-adaptive path 404s for an id from the workout feed. The
             # adaptive plans live behind atp-api, on a different service
             # prefix, which is what Garmin Connect's own web client calls.
-            data = get_client(ctx).connectapi(
+            data = get_client().connectapi(
                 ATP_PLAN_PATH, params=_atp_plan_params(plan_id)
             )
             if not isinstance(data, dict) or not data:
@@ -2025,7 +2024,7 @@ def register_tools(app):
 
     @app.tool()
     async def get_coach_plan_progress(
-        ctx: Context, plan_id: Union[int, str], start_date: str, end_date: str
+        plan_id: Union[int, str], start_date: str, end_date: str
     ) -> str:
         """Get a plan week's true shape, and Garmin's grade for each workout.
 
@@ -2057,7 +2056,7 @@ def register_tools(app):
         try:
             _validate_date(start_date, "start_date")
             _validate_date(end_date, "end_date")
-            data = get_client(ctx).connectapi(
+            data = get_client().connectapi(
                 ATP_CALENDAR_PATH,
                 params={
                     "athletePlanId": int(plan_id),
@@ -2115,7 +2114,7 @@ def register_tools(app):
             return f"Error getting plan progress for {plan_id}: {str(e)}"
 
     @app.tool()
-    async def get_coach_plans(ctx: Context, include_completed: bool = True) -> str:
+    async def get_coach_plans(include_completed: bool = True) -> str:
         """List your Garmin Coach plans: active, completed, and quit.
 
         The entry point: every other Coach tool needs a plan id, and this is
@@ -2136,7 +2135,7 @@ def register_tools(app):
                 completed or quit (default True).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
 
             def _ended_status(plan):
                 # Verified on a cancelled plan: the plan-detail payload

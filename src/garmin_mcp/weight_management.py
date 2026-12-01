@@ -6,7 +6,6 @@ import datetime
 from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import local_wall_clock, profile_time_zone, put_times
 from garmin_mcp.units import account_unit_system, add_account_units
@@ -56,7 +55,7 @@ def register_tools(app):
     """Register all weight management tools with the MCP server app"""
 
     @app.tool()
-    async def get_weigh_ins(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_weigh_ins(start_date: str, end_date: str) -> str:
         """Get weight measurements between specified dates
 
         Weights are grams and kilograms as Garmin stores them. A US account
@@ -71,7 +70,7 @@ def register_tools(app):
             end_date: End date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_weigh_ins(start_date, end_date)
+            data = get_client().get_weigh_ins(start_date, end_date)
             if not data:
                 return f"No weight measurements found between {start_date} and {end_date}."
 
@@ -128,13 +127,13 @@ def register_tools(app):
                 curated["average_weight_kg"] = round(total_avg["weight"] / 1000, 2)
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving weight measurements: {str(e)}"
 
     @app.tool()
-    async def get_daily_weigh_ins(ctx: Context, date: str) -> str:
+    async def get_daily_weigh_ins(date: str) -> str:
         """Get weight measurements for a specific date
 
         Weights are grams and kilograms as Garmin stores them. A US account
@@ -148,7 +147,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_daily_weigh_ins(date)
+            data = get_client().get_daily_weigh_ins(date)
             if not data:
                 return f"No weight measurements found for {date}."
 
@@ -192,13 +191,13 @@ def register_tools(app):
                 curated["average_weight_kg"] = round(total_avg["weight"] / 1000, 2)
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving daily weight measurements: {str(e)}"
 
     @app.tool()
-    async def delete_weigh_ins(ctx: Context, date: str, delete_all: bool = True, confirm: bool = False) -> str:
+    async def delete_weigh_ins(date: str, delete_all: bool = True, confirm: bool = False) -> str:
         """Delete weight measurements for a specific date
 
         Permanently removes the selected day's weigh-ins. This cannot be undone.
@@ -273,7 +272,7 @@ def register_tools(app):
             return f"Error deleting weight measurements: {str(e)}"
 
     @app.tool()
-    async def add_weigh_in(ctx: Context, weight: float, unit_key: str = "kg") -> str:
+    async def add_weigh_in(weight: float, unit_key: str = "kg") -> str:
         """Add a new weight measurement
 
         Args:
@@ -297,7 +296,6 @@ def register_tools(app):
 
     @app.tool()
     async def add_weigh_in_with_timestamps(
-        ctx: Context,
         weight: float,
         unit_key: str = "kg",
         date_timestamp: Optional[str] = None,
@@ -325,7 +323,7 @@ def register_tools(app):
                 # the profile's time zone, not the server's clock -- UTC on
                 # Railway, which records an evening weigh-in in New York on the
                 # next day.
-                zone = profile_time_zone(get_client(ctx))
+                zone = profile_time_zone(get_client())
                 now = (
                     datetime.datetime.now(ZoneInfo(zone)) if zone
                     else datetime.datetime.now().astimezone()
@@ -340,7 +338,7 @@ def register_tools(app):
                     "local timestamp sets the day the weigh-in is recorded on."
                 )
 
-            result = get_client(ctx).add_weigh_in_with_timestamps(
+            result = get_client().add_weigh_in_with_timestamps(
                 weight=weight,
                 unitKey=unit_key,
                 dateTimestamp=date_timestamp,
@@ -354,7 +352,7 @@ def register_tools(app):
                 "weight": weight,
                 "unit": unit_key,
             }
-            _put_recorded_times(response, date_timestamp, gmt_timestamp, get_client(ctx))
+            _put_recorded_times(response, date_timestamp, gmt_timestamp, get_client())
             response["message"] = "Weight measurement added successfully"
             return json.dumps(response, indent=2)
         except Exception as e:

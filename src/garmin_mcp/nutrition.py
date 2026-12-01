@@ -9,7 +9,6 @@ from typing import Optional
 
 import requests
 from garminconnect import GarminConnectConnectionError
-from mcp.server.fastmcp import Context
 
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.units import account_unit_system, add_gram_masses
@@ -315,7 +314,7 @@ def register_tools(app):
     """Register all nutrition tools with the MCP server app"""
 
     @app.tool()
-    async def get_nutrition_daily_food_log(ctx: Context, date: str) -> str:
+    async def get_nutrition_daily_food_log(date: str) -> str:
         """Get daily food consumption records for a date
 
         Returns food items logged throughout the day including calories,
@@ -326,7 +325,7 @@ def register_tools(app):
         """
         try:
             url = f"/nutrition-service/food/logs/{date}"
-            data = get_client(ctx).connectapi(url)
+            data = get_client().connectapi(url)
             if not data:
                 return f"No food log data found for {date}."
             return json.dumps(data, indent=2)
@@ -428,7 +427,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def get_nutrition_daily_meals(ctx: Context, date: str) -> str:
+    async def get_nutrition_daily_meals(date: str) -> str:
         """Get daily meal summaries for a date
 
         Returns meal-level summaries (breakfast, lunch, dinner, snacks)
@@ -440,7 +439,7 @@ def register_tools(app):
         """
         try:
             url = f"/nutrition-service/meals/{date}"
-            data = get_client(ctx).connectapi(url)
+            data = get_client().connectapi(url)
             if not data:
                 return f"No meal data found for {date}."
             return json.dumps(data, indent=2)
@@ -448,7 +447,7 @@ def register_tools(app):
             return f"Error retrieving meal data: {str(e)}"
 
     @app.tool()
-    async def get_nutrition_daily_settings(ctx: Context, date: str) -> str:
+    async def get_nutrition_daily_settings(date: str) -> str:
         """Get nutrition plan/settings for a date
 
         Returns the user's nutrition goals and targets including
@@ -462,13 +461,13 @@ def register_tools(app):
         """
         try:
             url = f"/nutrition-service/settings/{date}"
-            data = get_client(ctx).connectapi(url)
+            data = get_client().connectapi(url)
             if not data:
                 return f"No nutrition settings found for {date}."
             # FORK: Garmin's weight targets are bare grams (227 g/week is 0.5 lb).
             add_gram_masses(
                 data, ("startingWeight", "targetWeightGoal", "weightChangeRate"),
-                account_unit_system(get_client(ctx)),
+                account_unit_system(get_client()),
             )
             return json.dumps(data, indent=2)
         except Exception as e:
@@ -476,7 +475,6 @@ def register_tools(app):
 
     @app.tool()
     async def set_nutrition_daily_settings(
-        ctx: Context,
         date: str,
         calorie_goal: Optional[int] = None,
         carbs_grams: Optional[int] = None,
@@ -564,7 +562,6 @@ def register_tools(app):
 
     @app.tool()
     async def search_foods(
-        ctx: Context,
         query: str,
         start: int = 0,
         limit: int = 20,
@@ -645,7 +642,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_custom_foods(
-        ctx: Context,
         search: str = "",
         start: int = 0,
         limit: int = 20,
@@ -682,7 +678,7 @@ def register_tools(app):
             return f"Error retrieving custom foods: {str(e)}"
 
     @app.tool()
-    async def get_custom_food_serving_units(ctx: Context) -> str:
+    async def get_custom_food_serving_units() -> str:
         """Get available serving units for custom foods
 
         Returns the list of valid serving units (e.g. G, ML, OZ)
@@ -690,7 +686,7 @@ def register_tools(app):
         """
         try:
             url = "/nutrition-service/metadata/customFoodServingUnits"
-            data = get_client(ctx).connectapi(url)
+            data = get_client().connectapi(url)
             if not data:
                 return "No serving units found."
             return json.dumps(data, indent=2)
@@ -701,7 +697,6 @@ def register_tools(app):
 
     @app.tool()
     async def create_custom_food(
-        ctx: Context,
         food_name: str,
         calories: float,
         serving_unit: str = "G",
@@ -807,7 +802,6 @@ def register_tools(app):
 
     @app.tool()
     async def update_custom_food(
-        ctx: Context,
         food_id: str,
         serving_id: str,
         food_name: str,
@@ -977,7 +971,7 @@ def register_tools(app):
             return tracker.error(e)
 
     @app.tool()
-    async def delete_custom_food(ctx: Context, food_id: str, confirm: bool = False) -> str:
+    async def delete_custom_food(food_id: str, confirm: bool = False) -> str:
         """Delete a custom food from the user's Garmin nutrition library
 
         Permanently removes a custom food entry — this cannot be undone and
@@ -1024,7 +1018,6 @@ def register_tools(app):
 
     @app.tool()
     async def log_custom_food(
-        ctx: Context,
         meal_date: str,
         meal_time: str,
         food_id: str,
@@ -1116,7 +1109,6 @@ def register_tools(app):
 
     @app.tool()
     async def log_food(
-        ctx: Context,
         meal_date: str,
         meal_time: str,
         name: str,
@@ -1199,7 +1191,7 @@ def register_tools(app):
             return tracker.error(e)
 
     @app.tool()
-    async def delete_food_log(ctx: Context, log_id: str, meal_date: str, confirm: bool = False) -> str:
+    async def delete_food_log(log_id: str, meal_date: str, confirm: bool = False) -> str:
         """Delete a food log entry
 
         Permanently removes a logged food item from the nutrition log.
@@ -1245,7 +1237,6 @@ def register_tools(app):
 
     @app.tool()
     async def upsert_and_log(
-        ctx: Context,
         meal_date: str,
         meal_time: str,
         food_name: str,

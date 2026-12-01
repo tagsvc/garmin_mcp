@@ -19,8 +19,6 @@ from xml.sax.saxutils import escape
 
 from garmin_mcp.activity_analysis import _MAX_INLINE_DOWNLOAD_BYTES, _resolve_download_dir
 
-from mcp.server.fastmcp import Context
-
 from garmin_mcp.client_resolver import get_client, is_remote_mode
 from garmin_mcp.units import account_unit_system, add_account_units
 
@@ -251,7 +249,7 @@ def register_tools(app):
     """Register course management tools"""
 
     @app.tool()
-    async def get_courses(ctx: Context) -> str:
+    async def get_courses() -> str:
         """List all courses saved on Garmin Connect.
 
         Returns a curated list of courses with id, name, distance, activity type
@@ -262,7 +260,7 @@ def register_tools(app):
         elevation_gain_feet for a US account, distance_km for a metric one.
         """
         try:
-            data = get_client(ctx).connectapi("/course-service/course")
+            data = get_client().connectapi("/course-service/course")
 
             if not isinstance(data, list):
                 return json.dumps(data, indent=2)
@@ -283,7 +281,7 @@ def register_tools(app):
             return json.dumps(
                 add_account_units(
                     {"count": len(curated), "courses": curated},
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                 ),
                 indent=2,
             )
@@ -451,7 +449,6 @@ def register_tools(app):
 
     @app.tool()
     async def upload_course(
-        ctx: Context,
         gpx_path: Optional[str] = None,
         gpx_base64: Optional[str] = None,
         course_name: Optional[str] = None,
@@ -527,7 +524,7 @@ def register_tools(app):
                     f"Supported: {', '.join(sorted(_ACTIVITY_TYPE_IDS))}."
                 )
 
-            client = get_client(ctx)
+            client = get_client()
             # Step 1: parse the GPX server-side
             parsed = client.client.post(
                 "connectapi",
@@ -582,7 +579,7 @@ def register_tools(app):
             return f"Error uploading course: {str(e)}"
 
     @app.tool()
-    async def delete_course(ctx: Context, course_id: int, confirm: bool = False) -> str:
+    async def delete_course(course_id: int, confirm: bool = False) -> str:
         """Delete a course from Garmin Connect.
 
         This cannot be undone. Call once with confirm=false (the default) to
