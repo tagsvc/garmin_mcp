@@ -490,9 +490,11 @@ coverage.
   as the client sent it, without adding the address that connected (verified
   2026-12-01: eleven `/register` requests, each with a different made-up
   `X-Forwarded-For`, all passed a limit of ten). Keying on it lets anyone take
-  a fresh bucket per request. `X-Real-IP` is the edge's own; whether Railway
-  replaces a client's value is checked by the eleven-request test in
-  OPERATIONS.md ("Verifying the configuration"), which must end in a `429`.
+  a fresh bucket per request. Railway replaces any `X-Real-IP` a client sends
+  with the connecting address (verified 2026-12-01: the same test faking
+  `X-Real-IP` too ended in a `429`, logged against the real address). The
+  eleven-request test in OPERATIONS.md ("Verifying the configuration") checks
+  it; it must end in a `429`.
 - **Auth endpoints are rate-limited** (`/login`, MFA callback, `/import-token`) via `_RateLimiter`.
   The login limiter is keyed on **email + client IP**, never email alone: email-only
   keying let anyone lock an allowlisted account out indefinitely.
