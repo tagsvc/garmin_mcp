@@ -5,6 +5,25 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Analytics: the morning Training Readiness; a rate limit stops the fetch — 2026-12-01
+
+- **Training Readiness was the post-workout score on workout days.** Garmin
+  keeps a snapshot at wake-up and one after each activity, newest first, and
+  `_normalize_day` took the first. On the captured 2026-10-27 day that is 20
+  (after a run) instead of the morning's 79, so baselines mixed morning and
+  post-workout scores and a run day read as a readiness anomaly. It now takes
+  the `AFTER_WAKEUP_RESET` snapshot, else the earliest; the metric is labelled
+  "Training readiness (morning)". No extra Garmin request: the same call.
+- **A rate limit shrank the window silently.** Every failed call read as a day
+  without data, a 429 included, so once Garmin began refusing, the rest of the
+  window dropped out and baselines and anomalies were computed on the days
+  fetched before it, with only `sample_days` to show it. A 429 now stops the
+  fetch at once (no further request) and the tool answers: "Garmin is limiting
+  requests (HTTP 429) after N of M days (start to end). Nothing was computed".
+  Other failures still read as a day without that metric.
+- Tests: the live two-snapshot day, the no-context fallback, and a 429 on a
+  day and on the activity list, each failing on the old code.
+
 ## Browser sign-in returns to claude.ai — 2026-12-01
 
 The CSP on the remote server's pages carried `form-action 'self'`. Browsers

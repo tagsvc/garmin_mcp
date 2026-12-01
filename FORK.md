@@ -401,6 +401,18 @@ coverage.
   baseline. A day with no activity is zero on every activity metric when the
   activity list was fetched, unknown when it was not. Pinned by
   `tests/integration/test_analytics_tools.py`.
+- **Analytics read the morning Training Readiness.** Garmin keeps a snapshot
+  at wake-up and one after each activity, newest first, so the first entry is
+  the post-workout score on a workout day (20 against the morning's 79 on a
+  captured day). `analytics._morning_readiness` takes the `AFTER_WAKEUP_RESET`
+  snapshot, else the earliest. Pinned by `tests/integration/test_analytics_tools.py`
+  with the live payload from `test_recovery_live_snapshots.py`.
+- **A rate limit stops an analytics fetch.** `_safe_call` reads a failed call
+  as a day without that metric, except HTTP 429: every later call would fail
+  the same way, and the days fetched so far would carry the baselines without
+  saying so. It raises `GarminRateLimited`, no further request is made, and the
+  tool answers with the days fetched out of those asked. Pinned by
+  `tests/integration/test_analytics_tools.py`.
 - **Today's still-accumulating metrics are partial.** `analytics._daily_rows`
   marks today's row (`partial_day`); `PARTIAL_DAY_METRICS` (steps, active
   calories, resting heart rate, average stress, activity duration, recovery

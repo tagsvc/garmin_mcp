@@ -22,6 +22,7 @@ from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client, get_user_id, is_remote_mode
 from garmin_mcp.times import first_day_of_week, local_today, week_start
 from garmin_mcp.units import format_hours
+from garmin_mcp.write_errors import _upstream as _garmin_status
 
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,11 @@ def register_tools(app):
         so for those the latest is the last full day (latest_date) and today's
         value is today_so_far; overnight metrics (sleep, HRV, readiness, Body
         Battery high) count for today. today_partial names the day.
+        training_readiness is the day's wake-up score (Garmin's Morning
+        Report), not one taken after a workout.
+
+        If Garmin starts refusing requests (HTTP 429) the tool stops and says
+        how many days it fetched, rather than judging on fewer days.
 
         Values in decimal hours (sleep_hours: 6.37 is 6 h 22 min) also get h:mm
         text (latest_hm, baseline_avg_hm, prior_avg_hm).
@@ -330,7 +336,10 @@ def _daily_rows(client: Any, end_date: str | None, days: int) -> list[dict[str, 
     today = local_today(client)
     end = _parse_date(end_date) if end_date else today
     start = end - dt.timedelta(days=safe_days - 1)
-    activities_by_date = _activity_totals(client, start, end)
+    try:
+        activities_by_date = _activity_totals(client, start, end)
+    except GarminRateLimited as e:
+        raise _window_rate_limited(0, safe_days, start, end) from e.__cause__
     # A day with no activity is a rest day, zero on every activity metric, when
     # the list was fetched; only a failed fetch leaves the day unknown. Left as
     # None, rest days drop out of every average, so averages run over active
@@ -341,9 +350,14 @@ def _daily_rows(client: Any, end_date: str | None, days: int) -> list[dict[str, 
     for offset in range(safe_days):
         current = start + dt.timedelta(days=offset)
         date_text = current.isoformat()
-        stats = _safe_call(lambda: client.get_stats(date_text), default={})
-        sleep = _safe_call(lambda: client.get_sleep_data(date_text), default={})
-        readiness = _safe_call(lambda: client.get_training_readiness(date_text), default=[])
+        try:
+            stats = _safe_call(lambda: client.get_stats(date_text), default={})
+            sleep = _safe_call(lambda: client.get_sleep_data(date_text), default={})
+            readiness = _safe_call(
+                lambda: client.get_training_readiness(date_text), default=[]
+            )
+        except GarminRateLimited as e:
+            raise _window_rate_limited(offset, safe_days, start, end) from e.__cause__
         activity = (activities_by_date or {}).get(date_text, no_activity)
         row = _normalize_day(date_text, stats, sleep, readiness, activity)
         if current == today:
@@ -351,6 +365,17 @@ def _daily_rows(client: Any, end_date: str | None, days: int) -> list[dict[str, 
         rows.append(row)
 
     return [row for row in rows if _has_signal(row)]
+
+
+def _window_rate_limited(
+    fetched: int, days: int, start: dt.date, end: dt.date
+) -> GarminRateLimited:
+    return GarminRateLimited(
+        f"Garmin is limiting requests (HTTP 429) after {fetched} of {days} days "
+        f"({start.isoformat()} to {end.isoformat()}). Nothing was computed: the "
+        "days not fetched would leave every baseline on fewer days than asked. "
+        "Try again later, or ask for fewer days."
+    )
 
 
 _NO_ACTIVITY = {
@@ -397,7 +422,7 @@ def _normalize_day(
     stats = stats if isinstance(stats, dict) else {}
     sleep = sleep if isinstance(sleep, dict) else {}
     daily_sleep = sleep.get("dailySleepDTO") if isinstance(sleep.get("dailySleepDTO"), dict) else {}
-    readiness_entry = readiness[0] if isinstance(readiness, list) and readiness else {}
+    readiness_entry = _morning_readiness(readiness)
     sleep_score = _sleep_score(sleep, daily_sleep)
     readiness_score = _number(readiness_entry.get("score")) if isinstance(readiness_entry, dict) else None
 
@@ -936,12 +961,59 @@ def _validate_saved_definition(name: str, definition: dict[str, Any]) -> dict[st
     return validated
 
 
+class GarminRateLimited(Exception):
+    """Garmin refused a request with HTTP 429 while a window was being fetched."""
+
+
+def _rate_limited(exc: BaseException) -> bool:
+    if _garmin_status(exc)[0] == 429:
+        return True
+    return getattr(getattr(exc, "response", None), "status_code", None) == 429
+
+
 def _safe_call(fn: Callable[[], Any], default: Any) -> Any:
+    """``fn()``, or ``default`` when it fails or returns None.
+
+    A day Garmin has no data for comes back as an error or None, and reads as
+    a day without that metric. A rate limit (HTTP 429) is not that: every call
+    after it fails the same way, and answering with the days fetched so far
+    would compute baselines on fewer days than asked without saying so. It
+    raises GarminRateLimited, which stops the fetch at once.
+    """
     try:
         result = fn()
         return default if result is None else result
-    except Exception:
+    except Exception as e:
+        if _rate_limited(e):
+            raise GarminRateLimited(str(e)) from e
         return default
+
+
+def _morning_readiness(readiness: Any) -> dict[str, Any]:
+    """The day's wake-up Training Readiness snapshot.
+
+    Garmin keeps several snapshots a day, newest first: one at wake-up
+    (inputContext AFTER_WAKEUP_RESET) and one after each activity. The first
+    entry is therefore the post-workout score on a day with a workout, often
+    far below the morning's (20 against 79 on one live day). The morning
+    snapshot is the day's reading, as Garmin's Morning Report shows it; without
+    an inputContext, the earliest snapshot is.
+    """
+    if isinstance(readiness, dict):
+        return readiness
+    if not isinstance(readiness, list):
+        return {}
+    entries = [entry for entry in readiness if isinstance(entry, dict)]
+    for entry in entries:
+        if entry.get("inputContext") == "AFTER_WAKEUP_RESET":
+            return entry
+    timed = [
+        entry for entry in entries
+        if isinstance(entry.get("timestampLocal") or entry.get("timestamp"), str)
+    ]
+    if timed:
+        return min(timed, key=lambda entry: entry.get("timestampLocal") or entry.get("timestamp"))
+    return entries[-1] if entries else {}
 
 
 def _sleep_score(sleep: dict[str, Any], daily_sleep: dict[str, Any]) -> float | None:
@@ -1146,7 +1218,7 @@ ANALYTIC_METRICS = {
     "sleep_hours": {"label": "Sleep duration", "unit": "h", "direction": "higher_is_better"},
     "overnight_hrv": {"label": "Overnight HRV", "unit": "ms", "direction": "higher_is_better"},
     "training_readiness": {
-        "label": "Training readiness",
+        "label": "Training readiness (morning)",
         "unit": "",
         "direction": "higher_is_better",
     },
