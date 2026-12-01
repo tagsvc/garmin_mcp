@@ -267,8 +267,9 @@ sign-in page (OPERATIONS.md covers backups and recovery).
   IP. The client IP is the last `X-Forwarded-For` hop, which the client cannot
   choose.
 - **Security headers** on every response: HSTS, `nosniff`,
-  `X-Frame-Options: DENY`, a strict CSP (`default-src 'none'`),
-  `Referrer-Policy: no-referrer`. Values reflected on the sign-in pages are
+  `X-Frame-Options: DENY`, a strict CSP (`default-src 'none'`; forms may
+  send the browser only to this server, this computer and the sign-in return
+  hosts), `Referrer-Policy: no-referrer`. Values reflected on the sign-in pages are
   HTML-escaped, and untrusted values are escaped before they are logged.
 - **Stateless transport** (no `Mcp-Session-Id`, nothing kept per session) and a
   **non-root process**: the container takes ownership of `/data`, then drops to

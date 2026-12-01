@@ -446,6 +446,16 @@ coverage.
   in `remote.py` (HSTS, nosniff, `X-Frame-Options: DENY`, strict CSP,
   `Referrer-Policy: no-referrer`). The remote server is served through this
   wrapper, not bare `FastMCP.run()` — keep the wrapper on the run path.
+- **The CSP's `form-action` lists every sign-in return host.** Browsers apply
+  `form-action` to the redirect that follows a form submission, and the sign-in
+  and token-import forms end in a 302 to the OAuth client's redirect URI. So
+  `security_headers()` lists `'self'`, loopback on any port, and `https://<host>:*`
+  for each host in `GARMIN_ALLOWED_REDIRECT_HOSTS` (the same set
+  `redirect_uri_allowed` accepts). With `'self'` alone the form submits and the
+  browser then stops at the last hop: no client ever receives its code.
+  `tests/integration/test_signin_redirect_browser.py` signs in through Chromium
+  to claude.ai and to loopback, with a `'self'`-only control that must be
+  blocked; CI installs Chromium for it and fails rather than skips without it.
 
 ## Why these changes (decision log)
 
