@@ -89,11 +89,14 @@ def get_client(ctx: Optional[Context] = None) -> Garmin:
             if access_token is not None:
                 user_id = _session_manager.get_user_id_for_token(access_token.token)
                 if user_id:
+                    # Raises SessionUnavailable, saying why, when a saved
+                    # session cannot be loaded now; None means none is saved.
                     client = _session_manager.get_client(user_id)
                     if client is not None:
                         return wrap_if_recording(client)
                     raise RuntimeError(
-                        "Garmin session expired or not available. Please re-authenticate."
+                        "No Garmin session is saved for your account on this server. "
+                        "Please re-authenticate: reconnect the connector, or import a token."
                     )
         except ImportError:
             pass

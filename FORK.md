@@ -434,7 +434,21 @@ coverage.
   shared lock only around the cache, so one user's slow restore never blocks
   another's calls. Replacing or removing a session first stops the cached
   client saving token refreshes (`_stop_token_writes`), so it cannot write the
-  old tokens back. Pinned by `tests/unit/test_session_manager.py`.
+  old tokens back. The sign-in and import handlers write sessions through
+  `asyncio.to_thread`: a write waits for that lock, which a restore holds
+  across live Garmin requests, and on the event loop the wait would stall
+  every request. Pinned by `tests/unit/test_session_manager.py` and
+  `tests/unit/test_token_import.py`.
+- **A failed session restore says why, and is not retried at once.**
+  `SessionManager.get_client` raises `SessionUnavailable` with a message by
+  cause (`_restore_failure`): a 429 anywhere in the cause chain is a rate limit
+  and an outage or server error is unreachable, and both say the session is
+  kept and to try again; only a rejection (garminconnect's authentication
+  error, a 401/403 from 0.3.21 on) says to re-authenticate. For the backoff in
+  `_RESTORE_BACKOFF_SECONDS` (120 s after a 429) calls get the same answer
+  without a Garmin request; saving or removing the session ends it. Telling a
+  rate-limited user to sign in again sends one more login into the limit.
+  Pinned by `tests/unit/test_session_manager.py`.
 - **The browser login path returns ONE generic error** (`_GENERIC_LOGIN_ERROR`)
   for both "not allowlisted" and "bad credentials" — distinct messages let an
   attacker enumerate allowlist membership by differencing. Log the specific

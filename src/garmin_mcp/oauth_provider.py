@@ -389,7 +389,11 @@ class GarminOAuthProvider(
 
         user_id = self._get_or_create_user(email)
         try:
-            self.session_manager.create_session_from_token_blob(user_id, token)
+            # Off the event loop: the write waits for this user's lock, which a
+            # restore holds across live Garmin requests.
+            await asyncio.to_thread(
+                self.session_manager.create_session_from_token_blob, user_id, token
+            )
         except Exception as e:
             logger.warning("Token import via endpoint failed for %s: %s", _safe_log(email), e)
             return JSONResponse({"error": f"Invalid token: {e}"}, status_code=400)
@@ -1184,8 +1188,10 @@ class GarminOAuthProvider(
         if garmin_token:
             user_id = self._get_or_create_user(email)
             try:
-                self.session_manager.create_session_from_token_blob(
-                    user_id, garmin_token
+                await asyncio.to_thread(
+                    self.session_manager.create_session_from_token_blob,
+                    user_id,
+                    garmin_token,
                 )
             except Exception as e:
                 logger.warning("Token import failed for %s: %s", _safe_log(email), e)
@@ -1236,8 +1242,11 @@ class GarminOAuthProvider(
         user_id = self._get_or_create_user(email)
 
         if self.session_manager:
-            self.session_manager.create_session_from_garth_tokens(
-                user_id, oauth1_token, oauth2_token
+            await asyncio.to_thread(
+                self.session_manager.create_session_from_garth_tokens,
+                user_id,
+                oauth1_token,
+                oauth2_token,
             )
 
         return self._complete_auth_flow(state, user_id)
@@ -1337,8 +1346,11 @@ class GarminOAuthProvider(
         user_id = self._get_or_create_user(pending.garmin_email)
 
         if self.session_manager:
-            self.session_manager.create_session_from_garth_tokens(
-                user_id, oauth1_token, oauth2_token
+            await asyncio.to_thread(
+                self.session_manager.create_session_from_garth_tokens,
+                user_id,
+                oauth1_token,
+                oauth2_token,
             )
 
         return self._complete_auth_flow(state, user_id)
