@@ -33,7 +33,7 @@ says how to report a vulnerability. Garmin's API is reached through
 
 ## What it can do
 
-This MCP server implements **~183 tools** on python-garminconnect 0.3.21, plus
+This MCP server implements **~184 tools** on python-garminconnect 0.3.21, plus
 Garmin Connect endpoints the library does not cover. The remote server offers
 all of them except the three stdio-only tools (see [Security](#security)).
 Items marked *fork* exist only in this fork.
@@ -61,7 +61,7 @@ Items marked *fork* exist only in this fork.
 - ✅ Training & Performance (20 tools) - training status, load and load balance, CTL/ATL/TSB, HRV, VO2 max and respiration trends, running economy, training effect, FTP, lactate threshold, endurance and hill scores, fitness age, heat and altitude acclimation, running tolerance, progress summaries
 - ✅ Challenges & Badges (9 tools) - badges, challenges, goals, personal records, race predictions
 - ✅ User Profile (7 tools) - name, profile, settings, unit system, per-sport heart rate zones (read and write), and power zones (`get_power_zones`, *fork*)
-- ✅ Workouts (18 tools) - the workout library: upload, download, schedule, unschedule, move to another date, delete. Garmin Coach: plan workouts, and (*fork*) plans with their status, plan detail (race goal, confidence, training week) and per-workout grades
+- ✅ Workouts (19 tools) - the workout library: upload, update, download, schedule, unschedule, move to another date, delete. Garmin Coach: plan workouts, and (*fork*) plans with their status, plan detail (race goal, confidence, training week) and per-workout grades
 - ✅ High-Level Workout Builders (6 tools) - runs, run intervals, walk/run, Z2 walks and strength sessions without writing JSON, and scheduling a week ([docs/workouts.md](docs/workouts.md))
 - ✅ Calendar (1 tool) - races and events from the Garmin calendar
 
@@ -611,7 +611,7 @@ must match the activity's recorded active sets.
 
 ## Tool profiles and filtering
 
-By default `garmin-mcp` registers ~183 tools, a lot of context for a model to
+By default `garmin-mcp` registers ~184 tools, a lot of context for a model to
 carry in every session. Three optional variables narrow that. They apply to
 `garmin-mcp` (stdio and its HTTP transports); the remote server reads
 `GARMIN_DISABLED_TOOLS` only (see Configuration).
@@ -631,7 +631,7 @@ list of known profiles.
 | `minimal` | 22 | Recent activities with splits, daily stats, sleep, HRV, stress, body battery, training readiness and status |
 | `health` | 69 | Every health_wellness tool, Health Status included; Health Snapshot and ECG; weight, body composition, blood pressure, hydration; women's health; fitness age, HRV and respiration trends; the historical analytics and saved health reports |
 | `activities` | 45 | Activity list, detail, splits and edits; FIT analysis, power curve and file downloads; gear and its activities; courses |
-| `workouts` | 33 | Workout library, upload, schedule, reschedule and delete; sending a workout to the watch; the Garmin Coach plan and its workouts; the high-level builders; the calendar |
+| `workouts` | 34 | Workout library, upload, update, schedule, reschedule and delete; sending a workout to the watch; the Garmin Coach plan and its workouts; the high-level builders; the calendar |
 | `training` | 44 | Training status, load, effect, VO2 max, running economy, FTP, lactate threshold, endurance and hill scores, readiness, recovery time, heart rate zones (read and write), power zones, personal records, race predictions, goals, badges |
 | `nutrition` | 25 | Food log, custom foods, daily nutrition settings, hydration, energy balance |
 | `devices` | 15 | Devices, their settings, alarms, solar data and last sync; paired sensors; the primary training device; sending a workout to the watch |

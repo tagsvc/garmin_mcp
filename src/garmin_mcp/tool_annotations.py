@@ -72,6 +72,7 @@ DESTRUCTIVE_TOOLS = frozenset(
         "unschedule_workout",
         "unschedule_workouts",
         "update_custom_food",
+        "update_workout",
     }
 )
 
@@ -292,9 +293,11 @@ _FORK_LOCAL_ONLY_TOOLS = frozenset(
     }
 )
 
-# Safe to repeat: saving a report under the same name replaces the definition
-# with the same one. login_to_garmin is not: each call signs in to Garmin.
-_FORK_IDEMPOTENT_TOOLS = frozenset({"save_custom_health_report"})
+# Safe to repeat: saving a report under the same name, or updating a workout
+# with the same definition (upstream's update_workout, which its idempotent
+# list does not name), leaves the same state. login_to_garmin is not: each
+# call signs in to Garmin.
+_FORK_IDEMPOTENT_TOOLS = frozenset({"save_custom_health_report", "update_workout"})
 
 # Display titles, for tools whose name alone would not say what they are for.
 # claude.ai groups tools by the hints above (read-only, write); a title is how a

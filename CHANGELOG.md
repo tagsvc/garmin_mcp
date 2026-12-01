@@ -5,6 +5,18 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## update_workout, from upstream #476 — 2026-12-01
+
+`update_workout` replaces a saved workout's definition and keeps its id, so
+calendar entries that point at it pick up the change; before it, a workout
+had to be deleted and uploaded again. Taken from upstream's open PR #476 with
+its tests. Aligned to the fork: it goes through the fork's step normaliser, so
+pace text such as "10:30/mi" works as in `upload_workout`, and its description
+says so; it is in the `workouts` tool profile; it reports `idempotentHint`
+(replacing a workout with the same definition leaves the same state); the
+remote server offers it, as it offers `delete_workout`, since a workout is
+recreatable. Tool counts: stdio 184, remote 181.
+
 ## Upstream PRs taken before upstream merged them: #512, #516, #517, #487, #519 — 2026-12-01
 
 Upstream's `main` has not moved since 2026-10-20; these are from its open PRs,

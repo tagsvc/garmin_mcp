@@ -187,6 +187,7 @@ WORKOUTS_TOOLS = CORE_TOOLS | frozenset(
         "schedule_workouts",
         "unschedule_workout",
         "unschedule_workouts",
+        "update_workout",
         "upload_workout",
         "upload_workouts",
         # workout_builders
