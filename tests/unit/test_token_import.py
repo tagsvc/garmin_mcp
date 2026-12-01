@@ -286,6 +286,30 @@ async def test_import_endpoint_success(secret_provider):
 
 
 @pytest.mark.asyncio
+async def test_import_endpoint_writes_the_session_off_the_event_loop(secret_provider):
+    """The write waits for the user's lock, which a restore holds across live
+    Garmin requests; on the event loop that wait would stall every request."""
+    import threading
+
+    sm = secret_provider.session_manager
+    write = sm.create_session_from_token_blob
+    threads = []
+
+    def recording(user_id, blob):
+        threads.append(threading.current_thread())
+        return write(user_id, blob)
+
+    sm.create_session_from_token_blob = recording
+    req = _FakeJsonRequest(
+        {"email": "allowed@example.com", "token": VALID_BLOB},
+        {"X-Import-Secret": "s3cr3t"},
+    )
+    resp = await secret_provider.handle_import_token(req)
+    assert resp.status_code == 200
+    assert threads and threads[0] is not threading.current_thread()
+
+
+@pytest.mark.asyncio
 async def test_import_endpoint_rejects_invalid_token(secret_provider):
     req = _FakeJsonRequest(
         {"email": "allowed@example.com", "token": "garbage"},

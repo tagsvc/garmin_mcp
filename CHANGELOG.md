@@ -5,6 +5,31 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Remote session restore: says why, backs off, writes off the event loop — 2026-12-01
+
+- **Every failed restore said "session expired ... re-authenticate".** A
+  restore is a token login plus profile and settings requests, and it fails for
+  reasons that have nothing to do with the tokens: Garmin rate-limiting
+  Railway's IP, or an outage. Signing in again then only sent another login
+  into the limit. `SessionManager.get_client` now raises `SessionUnavailable`
+  with a message by cause: rate-limited and unreachable keep the session and
+  say to try again; a rejection says to re-authenticate. None now means only
+  that no session is saved ("No Garmin session is saved for your account").
+- **Every call retried the restore.** Nothing remembered a failure, so while
+  Garmin refused the server, each tool call (and each claude.ai retry) made a
+  fresh token login. A failure is now answered from memory for a backoff
+  (120 s after a 429, 60 s after a rejection, 30 s otherwise), per user;
+  saving or removing the session ends it.
+- **Session writes ran on the event loop.** The import endpoint, the sign-in
+  page's import and both garth sign-in paths wrote the session synchronously,
+  and the write waits for the user's lock, which a restore holds across live
+  Garmin requests; an import during a slow restore stalled every request. They
+  now run through `asyncio.to_thread`.
+- Tests: the cause per error (including a 429 wrapped in an authentication
+  error), no Garmin request within the backoff, a new session ending it,
+  per-user backoff, the resolver passing the reason through, and the import
+  write off the event loop; they fail on the previous code.
+
 ## garminconnect 0.3.21 — 2026-12-01
 
 The pin moves from 0.3.20 to 0.3.21, its own PR as FORK.md requires.

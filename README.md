@@ -212,9 +212,12 @@ writing a session is a state-changing action, and an email is not a secret.
 The email's case does not matter: the server keys each user on the email
 ignoring case, as the allowlist does.
 
-**Refreshing.** When the Garmin session on the server stops working, tool calls
-answer "Garmin session expired or not available. Please re-authenticate."
-Import a fresh token the same way. It replaces that user's stored session, and
+**Refreshing.** When Garmin rejects the saved session (its tokens expired or
+were revoked), tool calls answer "Garmin rejected your saved session ...
+Please re-authenticate". Import a fresh token the same way. A rate limit or an
+outage answers differently ("Garmin is limiting requests from this server" or
+"Garmin did not answer"): the session is kept, and the call works again once
+Garmin does, so there is nothing to import. It replaces that user's stored session, and
 the claude.ai connection keeps working without reconnecting. If the volume is
 lost, the OAuth tokens go with it: reconnect the connector and import on the
 sign-in page (OPERATIONS.md covers backups and recovery).

@@ -17,11 +17,90 @@ import time
 import threading
 from typing import Dict, Optional
 
-from garminconnect import Garmin
+import requests
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
 
 from garmin_mcp.token_utils import secure_token_dir
 
 logger = logging.getLogger(__name__)
+
+
+class SessionUnavailable(RuntimeError):
+    """The user's saved Garmin session cannot be loaded now; the message says
+    why and what to do."""
+
+
+# How long, in seconds, a failed restore is answered from memory before Garmin
+# is asked again, by cause. A rate limit gets the longest: each retry counts
+# against it. A rejection waits for a new session, whose save ends any backoff.
+_RESTORE_BACKOFF_SECONDS = {
+    "rate_limited": 120,
+    "unreachable": 30,
+    "rejected": 60,
+    "failed": 30,
+}
+
+_RESTORE_MESSAGES = {
+    "rate_limited": (
+        "Garmin is limiting requests from this server (HTTP 429), so your saved "
+        "Garmin session could not be loaded. Your session is kept: try again in a "
+        "few minutes. Signing in again would not help, and adds to the limit."
+    ),
+    "unreachable": (
+        "Garmin did not answer while your saved session was being loaded (a "
+        "network or server error). Your session is kept: try again shortly."
+    ),
+    "rejected": (
+        "Garmin rejected your saved session (its tokens expired or were revoked). "
+        "Please re-authenticate: reconnect the connector, or import a fresh token."
+    ),
+    "failed": (
+        "Your saved Garmin session could not be loaded. Try again shortly; if it "
+        "keeps failing, please re-authenticate."
+    ),
+}
+
+
+class _RestoreFailure:
+    """Why a restore failed, and until when that answer stands."""
+
+    def __init__(self, kind: str):
+        self.kind = kind
+        self.message = _RESTORE_MESSAGES[kind]
+        self._until = time.monotonic() + _RESTORE_BACKOFF_SECONDS[kind]
+
+    def is_expired(self) -> bool:
+        return time.monotonic() >= self._until
+
+
+def _restore_failure(exc: BaseException) -> _RestoreFailure:
+    """Classify a failed token login by its cause.
+
+    garminconnect raises GarminConnectAuthenticationError only when Garmin
+    rejects the token (401/403), GarminConnectTooManyRequestsError on a 429,
+    and GarminConnectConnectionError for an outage or server error
+    (tests/integration/test_garminconnect_client.py pins this per status). A
+    429 anywhere in the cause chain is a rate limit, whatever wraps it.
+    """
+    chain = []
+    current: BaseException | None = exc
+    while current is not None and current not in chain:
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    for err in chain:
+        status = getattr(getattr(err, "response", None), "status_code", None)
+        if isinstance(err, GarminConnectTooManyRequestsError) or status == 429:
+            return _RestoreFailure("rate_limited")
+    if isinstance(exc, GarminConnectAuthenticationError):
+        return _RestoreFailure("rejected")
+    if isinstance(exc, (GarminConnectConnectionError, requests.exceptions.RequestException)):
+        return _RestoreFailure("unreachable")
+    return _RestoreFailure("failed")
 
 
 class SessionManager:
@@ -33,6 +112,8 @@ class SessionManager:
     def __init__(self, storage_path: str):
         self.storage_path = storage_path
         self._cache: Dict[str, _CachedClient] = {}
+        # The last failed restore per user, until its backoff ends.
+        self._restore_failures: Dict[str, _RestoreFailure] = {}
         self._token_user_map: Dict[str, str] = {}
         # Guards the dicts only, never a call to Garmin.
         self._lock = threading.Lock()
@@ -111,16 +192,26 @@ class SessionManager:
         Returns None if no session exists for this user. A restore talks to
         Garmin, so it holds only this user's lock: another user's calls go on
         while it runs.
+
+        Raises SessionUnavailable when the saved session cannot be loaded now,
+        with a message saying why and what to do. After a failed restore, calls
+        within its backoff (_RESTORE_BACKOFF_SECONDS) raise the same error
+        without asking Garmin again: each restore is a token login plus profile
+        and settings requests, and repeating it on every call while Garmin
+        refuses this server (a 429) deepens the limit. Saving a new session
+        ends the backoff.
         """
         cached = self._cached_client(user_id)
         if cached is not None:
             return cached
+        self._raise_if_backing_off(user_id)
 
         with self._user_lock(user_id):
             # Another call may have restored the session while this one waited.
             cached = self._cached_client(user_id)
             if cached is not None:
                 return cached
+            self._raise_if_backing_off(user_id)
 
             token_dir = self._user_token_dir(user_id)
             if not os.path.isdir(token_dir):
@@ -133,25 +224,40 @@ class SessionManager:
 
             try:
                 garmin = Garmin()
-                # NOTE: this performs live Garmin Connect API calls (social
-                # profile + user settings) and refreshes tokens if needed, so it
-                # can fail for reasons unrelated to the stored tokens being
-                # missing (expired refresh token, Garmin rate-limiting/blocking
-                # the server IP, transient network errors, etc.).
+                # A token login: Garmin Connect requests for the profile and
+                # settings, and a token refresh if one is due. It fails for
+                # reasons unrelated to the saved tokens too (Garmin rate-limiting
+                # or blocking the server's IP, an outage), which
+                # _restore_failure tells apart.
                 garmin.login(token_dir)
-            except Exception:
-                # Don't swallow silently: the cause is otherwise invisible and
-                # surfaces only as a generic "session expired" to the user.
-                logger.exception(
-                    "Failed to restore Garmin session for user %s from %s",
+            except Exception as e:
+                failure = _restore_failure(e)
+                log = logger.warning if failure.kind in ("rate_limited", "unreachable") else logger.error
+                log(
+                    "Failed to restore Garmin session for user %s from %s (%s): %s",
                     user_id,
                     token_dir,
+                    failure.kind,
+                    e,
+                    exc_info=failure.kind == "failed",
                 )
-                return None
+                with self._lock:
+                    self._restore_failures[user_id] = failure
+                raise SessionUnavailable(failure.message) from e
 
             with self._lock:
+                self._restore_failures.pop(user_id, None)
                 self._cache[user_id] = _CachedClient(garmin, self.CACHE_TTL)
             return garmin
+
+    def _raise_if_backing_off(self, user_id: str) -> None:
+        with self._lock:
+            failure = self._restore_failures.get(user_id)
+            if failure is not None and failure.is_expired():
+                del self._restore_failures[user_id]
+                failure = None
+        if failure is not None:
+            raise SessionUnavailable(failure.message)
 
     def _cached_client(self, user_id: str) -> Optional[Garmin]:
         with self._lock:
@@ -207,6 +313,8 @@ class SessionManager:
         """
         with self._user_lock(user_id):
             self._retire_cached(user_id)
+            with self._lock:
+                self._restore_failures.pop(user_id, None)
             token_dir = self._user_token_dir(user_id)
             os.makedirs(token_dir, exist_ok=True)
             client.dump(token_dir)  # writes garmin_tokens.json
@@ -270,6 +378,7 @@ class SessionManager:
         with self._user_lock(user_id):
             with self._lock:
                 removed = user_id in self._cache
+                self._restore_failures.pop(user_id, None)
             self._retire_cached(user_id)
 
             token_dir = self._user_token_dir(user_id)
