@@ -368,6 +368,11 @@ class GarminOAuthProvider(
             body = await request.json()
         except Exception:
             return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse(
+                {"error": "The body must be a JSON object with 'email' and 'token'."},
+                status_code=400,
+            )
 
         email = str(body.get("email", "")).strip()
         token = str(body.get("token", "")).strip()
@@ -524,13 +529,17 @@ class GarminOAuthProvider(
             if row:
                 return row["id"]
 
-            user_id = secrets.token_hex(16)
+            # INSERT OR IGNORE, then read back: two first sign-ins for one email
+            # at once both reach here, and a plain INSERT fails the second on
+            # the unique email with an IntegrityError (a 500 on the sign-in).
             conn.execute(
-                "INSERT INTO users (id, garmin_email) VALUES (?, ?)",
-                (user_id, email),
+                "INSERT OR IGNORE INTO users (id, garmin_email) VALUES (?, ?)",
+                (secrets.token_hex(16), email),
             )
             conn.commit()
-            return user_id
+            return conn.execute(
+                "SELECT id FROM users WHERE garmin_email = ?", (email,)
+            ).fetchone()["id"]
         finally:
             conn.close()
 
@@ -604,6 +613,22 @@ class GarminOAuthProvider(
                     status_code=400,
                 )
 
+            # Claim the pending sign-in before minting its code: the DELETE that
+            # removes nothing lost a race with another submit of the same form,
+            # which would otherwise mint a second code for one sign-in.
+            claimed = conn.execute(
+                "DELETE FROM auth_codes WHERE code = ? AND user_id IS NULL", (state,)
+            ).rowcount
+            if claimed != 1:
+                conn.rollback()
+                logger.warning(
+                    "Auth state %s claimed by a concurrent submit", _safe_log(state[:8])
+                )
+                return HTMLResponse(
+                    "<h1>Authorization expired</h1><p>Please try again.</p>",
+                    status_code=400,
+                )
+
             # Generate actual authorization code
             auth_code = secrets.token_urlsafe(32)
 
@@ -625,8 +650,6 @@ class GarminOAuthProvider(
                 ),
             )
 
-            # Delete the state placeholder
-            conn.execute("DELETE FROM auth_codes WHERE code = ?", (state,))
             conn.commit()
 
             redirect_uri = row["redirect_uri"]
@@ -1081,9 +1104,11 @@ class GarminOAuthProvider(
                     Advanced: import an existing Garmin token instead
                 </summary>
                 <p style="font-size:0.8rem; color:#6b7280; margin:0.5rem 0;">
-                    If sign-in fails with a rate-limit error, paste the contents of your
-                    locally generated <code>garmin_tokens.json</code> here. Leave the
-                    password blank when using a token.
+                    If sign-in keeps failing, Garmin may be rate-limiting this server
+                    (the error does not say so, to keep the allowed accounts private):
+                    paste the contents of your locally generated
+                    <code>garmin_tokens.json</code> here. Leave the password blank when
+                    using a token.
                 </p>
                 <textarea id="garmin_token" name="garmin_token" rows="4"
                           style="width:100%; box-sizing:border-box; font-family:monospace; font-size:0.8rem;"

@@ -5,6 +5,74 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Sign-in findings from the security review — 2026-12-01
+
+The security reviewer's findings in the remote sign-in code, each with a test
+that forces the race or input at the step it happens (all fail on the
+previous code):
+
+- **One sign-in could mint two codes.** `_complete_auth_flow` read the pending
+  sign-in, minted a code and then deleted the pending row without checking the
+  delete, so two submits of the same form each got a code. It now claims the
+  pending row first, by the DELETE's rowcount, and mints only if it won.
+- **Two first sign-ins for one email** at once failed the second on the unique
+  email (an IntegrityError, a 500). `_get_or_create_user` inserts with
+  `INSERT OR IGNORE` and reads the row back.
+- **`/import-token` with a JSON body that is not an object** (an array, a string)
+  raised an AttributeError, a 500, once the secret matched. It answers 400.
+- **The sign-in page** told users to import a token "if sign-in fails with a
+  rate-limit error", an error it never shows: a rate-limited sign-in answers the
+  same generic error as a wrong password, so the response cannot reveal which
+  emails are allowed. It now says to import a token if sign-in keeps failing.
+- **Local server:** the background login checked whether a runtime login had
+  taken over and stored its own client in two steps, so a `login_to_garmin`
+  landing between them was overwritten. Both are now under one lock.
+- **The weekly security scan** had not run on its schedule since 2026-10-12,
+  with the workflow reading as active. It was disabled and re-enabled to reset
+  the schedule, and run by hand.
+
+Not changed: a user taken off the allowlist cannot revoke their own tokens, but
+every token use already refuses them, so a revocation would change nothing.
+Still to verify: that Railway's proxy appends the real client address to
+`X-Forwarded-For`, which the rate limiters key on.
+
+## Smaller fixes, build pins, deployment tests and documents — 2026-12-01
+
+From the full-code review.
+
+- **Courses.** `download_course_gpx` on the remote server returns the GPX
+  inline with the same cap as an inline activity download, and says so past
+  it, rather than sending a reply the client refuses. The delete preview keeps
+  an explicit zero distance and reads the activity from either payload shape.
+- **Sweat loss** in US fluid ounces is added for a US account only; a UK
+  account's imperial ounce is 4% larger.
+- **Distance check.** When the recorded distance is not compared with the GPS
+  track, the note says which condition stopped it (too few fixes, a track
+  under 200 m, or no recorded distance), and the descriptions name the key the
+  output carries (`gps_track_distance_meters`).
+- **Workouts.** Pace text on a target given by id alone (6, without the key)
+  becomes m/s like a `pace.zone` one; a repeat count sent as text becomes a
+  number. The unschedule tools warn that a Garmin Coach entry may not be
+  restorable with `schedule_workout`; they take no confirm step, which would
+  change upstream's tool contract.
+- **Logs.** urllib3's "Connection pool is full" warning no longer reaches the
+  remote server's stderr, where Railway shows it as an error; other urllib3
+  warnings still do.
+- **Build and CI.** Both images take uv as 0.11.32 by digest, not `latest`; the
+  remote image installs dependencies before copying the source, so a source
+  change no longer reinstalls them. The entrypoint also takes ownership of
+  `/data` when only `/data/garmin_sessions` is root-owned. PR Validation's
+  `test-installation` checks the package imports and the entry points exist
+  (it could not fail before), and the PR title and branch reach its `pr-info`
+  script through the environment, not as shell text.
+- **Deployment rules tested.** `tests/unit/test_deployment_config.py` pins the
+  port order, no `VOLUME`, the `railway.json` builder, the `/data` paths, the uv
+  pin and the entrypoint's ownership check.
+- **Documents.** FORK.md gives the port order as the code has it and lists the
+  health-status tools; the menstrual tool says 90 days; the Dependabot note
+  gives the `mcp` floor; a comment on the Garmin Coach baseline pace keeps its
+  technical conclusion without the account's personal details.
+
 ## Times at the edges: a clock-change night, UTC+0, a refused settings read — 2026-12-01
 
 - **Sleep on the night the clocks go back** carried one `utcOffsetHours` for the
@@ -1963,9 +2031,8 @@ anticipated when the tool was written.
   **Provenance is open, and a note claiming otherwise was wrong.** It argued
   these fields must be self-reported because `pre_plan_weekly_mileage` is 0
   while the account had logged runs — "no derivation rounds that to zero". The
-  athlete has since confirmed he entered 0 himself, so the zero is his input
-  and says nothing about Garmin's method. He also reports entering nothing for
-  pace, which leaves **defaulted or derived**. Derived favours per-mile, per
+  zero was entered at registration, so it says nothing about Garmin's method.
+  Nothing was entered for pace, which leaves **defaulted or derived**. Derived favours per-mile, per
   the bands above; a default favours per-mile too, since 10:17/mi is a
   plausible beginner default and 16:33/mi is not a pace anyone would be
   defaulted to. Both surviving branches point the same way.

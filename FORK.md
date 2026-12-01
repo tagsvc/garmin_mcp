@@ -49,6 +49,7 @@ coverage.
 | Distance source check | `distance_check.py`; used by `activity_management.get_activity` | For runs, walks and hikes, `distance_check`: which sensor supplied distance (FIT message 22, undocumented) and the recorded distance against the GPS track's own length; warns past 5%. A paired strap set to supply pace and distance can overstate it: an HRM 600 set to Always read 24–40% long across six weeks of runs. |
 | Diagnostics (1 tool) | `diagnostics.py`, `payload_recording.py`, `field_coverage.py` | `inspect_garmin`: runs one read-only tool with its Garmin replies recorded and returns them, optionally with the fields its output leaves out; or GETs one Garmin Connect API path. `find`/`fields` narrow a reply; replies cap at ~20 KB. Registered in both servers. |
 | Health Snapshot & ECG (4 tools) | `health_snapshots.py` | Needs garminconnect 0.3.20 or later. `get_health_snapshots` / `get_health_snapshot`: the watch's two-minute readings, curated (heart rate, respiration, stress, SpO2 as avg/min/max; HRV RMSSD and SDRR; HR zones; device), times from the record's own GMT/local pair, per-second samples on request as seconds from the start. `get_ecg_recordings` / `get_ecg`: from `ghs.garmin.com`, curated from the live reply (rhythm, average heart rate, HRV RMSSD, wrist, symptoms, app version, device, and for one recording its lead and sampling); time from the GMT `startTime` epoch with the recording's own `timeZoneOffsetInSeconds`; the 128 Hz waveform only with `include_waveform`. |
+| Health status (2 tools) | `health_wellness.py` (`get_health_status`, `get_health_status_range`) | Garmin's overnight health status against the athlete's normal ranges: HRV, respiration, resting heart rate, skin temperature (the deviation from baseline, in °C and °F as Garmin sends it) and SpO2. Not in upstream. |
 | Power zones (1 tool) | `user_profile.py` (`get_power_zones`) | garminconnect 0.3.20's `get_power_zones()`: per sport, FTP and each zone from/to in watts and % of FTP; a floor of 0 above zone 1 is a zone the sport does not use. |
 | Fastest splits (1 tool) | `activity_management.py` (`get_fastest_splits`) | garminconnect 0.3.20's `get_fastest_splits()`: Garmin's best 1K, mile, 5K (and longer) efforts in a date range, ranked per distance, with pace in the account's units and the activity_id. Bests come from each activity's recorded distance, as the description says; no distance check runs. |
 | Running economy (2 tools) | `training.py` (`get_running_economy`, `get_running_economy_history`) | garminconnect 0.3.20's `get_running_economy()` / `get_running_economy_range()`: Garmin's score and classification, the latest as of a date, or each scored day or week over up to a year (Garmin's limit). Unscored periods are counted, not listed; keys Garmin adds pass through by name. The score is returned as Garmin sends it, with no unit, as Garmin Connect shows it; Garmin describes running economy as oxygen per kg per km, lower being less energy, so it has no account-unit companion. `get_running_economy` adds `band` and `next_band` from Garmin Connect's help table (`_ECONOMY_BANDS`), worked out from the score rather than Garmin's classification spelling. Weekly history periods are 7-day spans from `start_date`. `feedback` is Garmin Connect's coaching phrase for the classification (`_ECONOMY_FEEDBACK`), copied word for word from the website's `reportswidget.properties` (`re_feedback_<CLASS>`), since Garmin's reply carries only the classification. |
@@ -121,7 +122,10 @@ coverage.
 - **Token-import refusals precede the allowlist check**, so a wrong or missing
   import secret reads the same for every email.
 - **Codes and refresh tokens are single use by the DELETE's rowcount**: the
-  exchange that deletes nothing raises `invalid_grant`.
+  exchange that deletes nothing raises `invalid_grant`. A pending sign-in is
+  claimed the same way before its code is minted (`_complete_auth_flow`), so two
+  submits of one sign-in form mint one code. Pinned by
+  `tests/unit/test_security_review_fixes.py`, with the race forced at that step.
 - **Unauthenticated OAuth storage is bounded.** `/register` and `/authorize`
   are rate-limited per IP (`_OAuthEndpointRateLimit` in `remote.py`), expired
   codes and tokens are purged at startup and on each `/authorize`, and stored
@@ -166,8 +170,13 @@ coverage.
   edit to the test as well as to `remote.py`.
 - **`Dockerfile.remote` must not use the `VOLUME` instruction** — Railway rejects it;
   persistence is a Railway volume mounted at `/data`.
-- **`config.port` honors `$PORT`** (then `GARMIN_MCP_PORT`, then 8000) for Railway.
+- **`config.port` honors `$PORT`** for Railway: `GARMIN_MCP_PORT` first, then
+  `$PORT`, then 8000.
 - **`/data` persistence**: SQLite DB (`DB_PATH`) and per-user sessions (`SESSION_STORAGE_PATH`).
+- **The images take uv by version and digest**, and the entrypoint takes
+  ownership of `/data` whenever `/data` or `/data/garmin_sessions` is not
+  `appuser`'s. These five deployment rules are pinned by
+  `tests/unit/test_deployment_config.py`.
 - **Login/MFA pages must HTML-escape reflected `state`/`error`** (anti reflected-XSS;
   the pages collect Garmin credentials). Use `_html_escape`, not raw f-string interpolation.
 - **Access/refresh tokens are stored hashed at rest** (SHA-256 in SQLite); lookups

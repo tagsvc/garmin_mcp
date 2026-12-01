@@ -16,7 +16,7 @@ from garmin_mcp.times import (
     put_times,
     zone_garmin_times,
 )
-from garmin_mcp.units import account_unit_system, add_account_units, format_duration, is_imperial
+from garmin_mcp.units import account_unit_system, add_account_units, format_duration
 from garmin_mcp.write_errors import WriteTracker
 
 # FIT stores lap distance as uint32 centimetres. A device that writes a small
@@ -574,10 +574,10 @@ def register_tools(app):
         from and whether it matches the GPS track: distance_source ("gps",
         "watch_accelerometer" or "paired_sensor", with distance_source_sensor
         such as "HRM 600"), distance_source_changes when it switched during
-        the activity, gps_track_distance (the track's own length) and
+        the activity, gps_track_distance_meters (the track's own length) and
         recorded_vs_gps_track_percent. agrees_with_gps_track is false past 5%,
         with a warning: then the activity's distance, pace and speed follow
-        that sensor, and gps_track_distance is the better measure of ground
+        that sensor, and gps_track_distance_meters is the better measure of ground
         covered. A strap or foot pod set to supply pace and distance Always
         overrides GPS outdoors. The check reads the activity's FIT file (about
         a second for an hour's run); it is omitted when that file is
@@ -710,7 +710,9 @@ def register_tools(app):
                 if checked:
                     curated["distance_check"] = checked
             unit_system = account_unit_system(get_client(ctx))
-            if is_imperial(unit_system) and isinstance(curated.get("sweat_loss_ml"), (int, float)):
+            # US fluid ounces, so a US account only: a UK one would read
+            # imperial ounces, 4% larger.
+            if unit_system == "statute_us" and isinstance(curated.get("sweat_loss_ml"), (int, float)):
                 curated["sweat_loss_fl_oz"] = round(curated["sweat_loss_ml"] / _ML_PER_FL_OZ, 1)
 
             return json.dumps(add_account_units(curated, unit_system), indent=2)

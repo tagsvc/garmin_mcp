@@ -3,7 +3,7 @@
 # This is a deliberate exception, not a reversal of the decision recorded in
 # OPERATIONS.md. That decision concerns the *pip* ecosystem, where this fork
 # holds intentional pins -- garminconnect==0.3.21 (exact; CVE-2026-54447 floor 0.3.5),
-# mcp>=1.28.1,<2 (2.x renames mcp.server.fastmcp), and exact requests /
+# mcp>=1.30.0,<2 (CVE-2026-59951 floor; 2.x renames mcp.server.fastmcp), and exact requests /
 # python-dotenv -- so version updates there would raise the same PRs forever.
 # Security updates still cover pip; they fire only on real advisories.
 #

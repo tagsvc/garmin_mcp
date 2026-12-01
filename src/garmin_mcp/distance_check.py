@@ -236,14 +236,24 @@ def check(
                 warning += (
                     f" The watch took distance from {_label(main)}, not GPS, so this "
                     "activity's distance, pace and speed follow that sensor; "
-                    "gps_track_distance is the better measure of ground covered. A "
+                    "gps_track_distance_meters is the better measure of ground covered. A "
                     "paired sensor set to supply pace and distance Always overrides "
                     "GPS outdoors."
                 )
             result["warning"] = warning
     elif fixes and records:
-        result["gps_track_note"] = (
-            f"GPS positions in {100 * fixes / records:.0f}% of the recording: "
-            "too few to compare the distance with the track."
-        )
+        share = fixes / records
+        if share < MIN_FIX_SHARE:
+            reason = (
+                f"GPS positions in {100 * share:.0f}% of the recording: too few to "
+                "compare the distance with the track."
+            )
+        elif track < MIN_TRACK_METERS:
+            reason = (
+                f"The GPS track is {track:.0f} m, under the {MIN_TRACK_METERS:.0f} m "
+                "needed to compare the distance with it."
+            )
+        else:
+            reason = "The activity has no recorded distance to compare with the GPS track."
+        result["gps_track_note"] = reason
     return result or None

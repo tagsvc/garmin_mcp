@@ -17,7 +17,7 @@ import sys
 from typing import Any, Dict, Optional
 from xml.sax.saxutils import escape
 
-from garmin_mcp.activity_analysis import _resolve_download_dir
+from garmin_mcp.activity_analysis import _MAX_INLINE_DOWNLOAD_BYTES, _resolve_download_dir
 
 from mcp.server.fastmcp import Context
 
@@ -218,13 +218,11 @@ def _course_preview(client: Any, course_id: int) -> Dict[str, Any]:
         if course is None:
             return preview
 
-    activity_type = course.get("activityType")
-    activity_type = activity_type if isinstance(activity_type, dict) else {}
     preview.update(
         {
             "name": course.get("courseName"),
-            "activity": activity_type.get("typeKey"),
-            "distance_m": course.get("distanceInMeters") or course.get("distanceMeter"),
+            "activity": _course_activity(course)["activity"],
+            "distance_m": _first_present(course, "distanceInMeters", "distanceMeter"),
             "created": course.get("createdDateFormatted"),
         }
     )
@@ -427,6 +425,19 @@ def register_tools(app):
                 "track_points_count": len(geo_points),
             }
             if remote:
+                # The same cap as an inline activity download: a reply past
+                # about a million characters is refused by the client.
+                if len(gpx) > _MAX_INLINE_DOWNLOAD_BYTES:
+                    summary["status"] = "error"
+                    summary["error"] = (
+                        f"The GPX is {len(gpx)} characters, over the "
+                        f"{_MAX_INLINE_DOWNLOAD_BYTES}-character inline limit."
+                    )
+                    summary["hint"] = (
+                        "Use get_course_details for the course's summary and points "
+                        "count; the full track is too long to return in one reply."
+                    )
+                    return json.dumps(summary, indent=2)
                 summary["gpx"] = gpx
                 return json.dumps(summary, indent=2)
 

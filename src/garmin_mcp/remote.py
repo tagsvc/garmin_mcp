@@ -307,6 +307,17 @@ def _configure_logging(level: int) -> None:
         handler.setFormatter(formatter)
     root.handlers[:] = [routine, problems]
     root.setLevel(level)
+    # urllib3 warns each time it closes a connection its pool has no room to
+    # keep, which a tool fanning out over many Garmin requests does in bursts.
+    # The requests succeed; the warning would fill the error filter. Other
+    # urllib3 warnings (retries, broken connections) still show.
+    pool = logging.getLogger("urllib3.connectionpool")
+    if _pool_full_filter not in pool.filters:
+        pool.addFilter(_pool_full_filter)
+
+
+def _pool_full_filter(record: logging.LogRecord) -> bool:
+    return not record.getMessage().startswith("Connection pool is full")
 
 
 def main():
