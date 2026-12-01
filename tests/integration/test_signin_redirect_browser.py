@@ -21,11 +21,24 @@ import pytest
 DRIVER = pathlib.Path(__file__).with_name("signin_browser_driver.py")
 
 
+def _playwright_cache():
+    """Where Playwright installs browsers when PLAYWRIGHT_BROWSERS_PATH is unset."""
+    if sys.platform == "darwin":
+        return pathlib.Path.home() / "Library" / "Caches" / "ms-playwright"
+    if sys.platform == "win32":
+        return pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
+    return pathlib.Path.home() / ".cache" / "ms-playwright"
+
+
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("signin-browser")
+    # HOME moves to tmp so the server cannot reach real Garmin tokens; the
+    # browser Playwright installed stays where it is.
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or str(_playwright_cache())
     env = {
         **os.environ,
+        "PLAYWRIGHT_BROWSERS_PATH": browsers,
         "GARMIN_ALLOWED_EMAILS": "browser@example.invalid",
         "GARMIN_IMPORT_SECRET": "browser-test-import-secret",
         "DB_PATH": str(tmp / "db.sqlite"),
