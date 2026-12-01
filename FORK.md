@@ -485,9 +485,14 @@ coverage.
   `upload_course` passes `course_name` through `_safe_upload_filename()` before
   using it as a multipart filename (strips directory components, quotes and
   CR/LF that would otherwise land in a `Content-Disposition` header).
-- **Rate-limit keying uses the LAST `X-Forwarded-For` hop**, never the first.
-  The first entry is client-supplied and spoofable; keying on it lets an attacker
-  mint a fresh bucket per request and bypass the limiter entirely (`_client_ip`).
+- **Rate-limit keying uses `X-Real-IP`**, then the last `X-Forwarded-For` hop,
+  then the connecting peer (`_client_ip`). Railway passes `X-Forwarded-For` on
+  as the client sent it, without adding the address that connected (verified
+  2026-12-01: eleven `/register` requests, each with a different made-up
+  `X-Forwarded-For`, all passed a limit of ten). Keying on it lets anyone take
+  a fresh bucket per request. `X-Real-IP` is the edge's own; whether Railway
+  replaces a client's value is checked by the eleven-request test in
+  OPERATIONS.md ("Verifying the configuration"), which must end in a `429`.
 - **Auth endpoints are rate-limited** (`/login`, MFA callback, `/import-token`) via `_RateLimiter`.
   The login limiter is keyed on **email + client IP**, never email alone: email-only
   keying let anyone lock an allowlisted account out indefinitely.

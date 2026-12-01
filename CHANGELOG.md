@@ -5,6 +5,23 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Rate limits key on X-Real-IP: Railway does not vouch for X-Forwarded-For — 2026-12-01
+
+The security review left one question open: whether Railway's edge appends
+the connecting address to `X-Forwarded-For`, whose last entry the rate limiters
+keyed on. It does not. Eleven `/register` requests from one machine, each with
+a different made-up `X-Forwarded-For`, all got past a limit of ten an hour
+(Railway's own request log recorded the one real address for all eleven). So
+every limiter (sign-in, two-factor, token import, registration, authorization)
+could be bypassed by changing that header per request.
+
+- `_client_ip` keys on `X-Real-IP`, the edge's address for the connection,
+  then the last `X-Forwarded-For` entry, then the peer.
+- OPERATIONS.md gains the eleven-request test, now also faking `X-Real-IP`; it
+  must end in a `429`. Run against the deployed server after this change.
+- Tests: the limiter stops the eleventh request whatever `X-Forwarded-For`
+  says; both fail on the previous rule.
+
 ## Tool signatures are upstream's: no unused ctx — 2026-12-01
 
 157 tools took `ctx: Context` only to call `get_client(ctx)`, and

@@ -180,20 +180,25 @@ class _RateLimiter:
 
 
 def _client_ip(request: Request) -> str:
-    """Best-effort client IP for rate-limiting (honors X-Forwarded-For).
+    """Best-effort client IP for rate-limiting.
 
-    Uses the LAST entry of X-Forwarded-For: proxies append the connecting
-    peer's address, so the last hop is the one added by our own edge proxy
-    (Railway) and cannot be chosen by the client. The first entry is
-    client-supplied and spoofable — keying the rate limiter on it would let
-    an attacker mint a fresh bucket per request and bypass the limiter.
+    X-Real-IP first: an edge proxy sets it to the address that connected to
+    it, replacing any value the client sent. Railway's edge does not append to
+    X-Forwarded-For: eleven requests each sending a different made-up
+    X-Forwarded-For all reached the limiter with it as the last entry
+    (verified 2026-12-01 against /register on Railway), so keying on that
+    header let anyone take a fresh bucket per request. Its last entry is used
+    only where no X-Real-IP comes in, then the connecting peer.
     """
+    # Sanitised on the way OUT, not at each log site: the value comes from a
+    # request header, and callers use it both as a rate-limit key and in log
+    # lines. Escaping here means a caller cannot forget, and it also bounds the
+    # key length so a huge header cannot bloat the limiter.
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return _safe_log(real_ip, limit=64)
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
-        # Sanitised on the way OUT, not at each log site: the value comes from a
-        # client-controlled header, and callers use it both as a rate-limit key
-        # and in log lines. Escaping here means a caller cannot forget, and it
-        # also bounds the key length so a huge header cannot bloat the limiter.
         return _safe_log(xff.split(",")[-1].strip(), limit=64)
     client = getattr(request, "client", None)
     return _safe_log(getattr(client, "host", "") or "unknown", limit=64)

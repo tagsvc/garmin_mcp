@@ -295,6 +295,25 @@ without the volume at all (see README, "Token import / refresh").
 
 ## Verifying the configuration
 
+### The rate limits see the real client address
+
+The sign-in, token-import, registration and authorization limits key on the
+client address (`_client_ip`), which must come from Railway's edge, not from a
+header the client writes. From any machine, eleven registrations naming a
+refused return address, each with different made-up forwarding headers; the
+limit is ten an hour per address, and nothing is stored:
+
+```bash
+for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code}\n" -X POST https://<domain>/register -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.$i" -H "X-Real-IP: 198.51.100.$i" -d '{"redirect_uris":["https://example.invalid/callback"],"client_name":"limit check","token_endpoint_auth_method":"none"}'; done
+```
+
+Ten `400`s and then a `429` means the limiter sees the real address. Eleven
+`400`s means it is keyed on a header the client chose: the limits do nothing.
+It spends that machine's registrations for the hour, not claude.ai's. Run it
+after any change to `_client_ip` or to Railway's networking.
+
+### Branch protection
+
 Branch protection is the one worth checking programmatically, because a disabled
 ruleset is indistinguishable from an active one until something tries to violate
 it. This endpoint reports the rules **actually in effect** on `main`, regardless
