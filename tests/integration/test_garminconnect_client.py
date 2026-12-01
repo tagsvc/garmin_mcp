@@ -564,3 +564,22 @@ def test_no_request_path_in_the_source_carries_a_query_string():
             if text and text.startswith("/") and "?" in text and text.split("?")[0] not in OWN_ROUTES:
                 found.append(f"{path.relative_to(SRC)}:{node.lineno}: {text}")
     assert not found, "move these queries into params:\n" + "\n".join(found)
+
+
+# ─── a failed profile load says why ───────────────────────────────────────
+
+
+@pytest.mark.parametrize("status, error", [
+    (503, "GarminConnectConnectionError"),
+    (429, "GarminConnectTooManyRequestsError"),
+    (401, "GarminConnectAuthenticationError"),
+])
+def test_a_failed_profile_load_names_its_cause(offline_garmin, tmp_path, status, error):
+    """Logging in from saved tokens loads the profile. Only a rejection
+    (401/403) is an authentication error; a server error or an outage is a
+    connection error and a 429 a rate limit. The remote server's session
+    restore tells "sign in again" from "try again shortly" by this."""
+    offline_garmin.routes["/userprofile-service/socialProfile"] = status
+    with pytest.raises(Exception) as raised:
+        Garmin().login(str(_store(tmp_path / "tokens")))
+    assert type(raised.value).__name__ == error

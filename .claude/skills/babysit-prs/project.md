@@ -74,7 +74,7 @@ Run the full suite (not just the changed module) to catch regressions.
 ## Key version constraints
 
 ```
-garminconnect==0.3.20  ← pinned exactly; never below 0.3.5 (CVE-2026-54447); a change is a design decision
+garminconnect==0.3.21  ← pinned exactly; never below 0.3.5 (CVE-2026-54447); a change is a design decision
 mcp>=1.30.0,<2         ← 1.30.0 floor (CVE-2026-59951); mcp 2.x renamed FastMCP; cap until ported
 requires-python>=3.12  ← garminconnect 0.3.5+ requires it
 ```

@@ -48,7 +48,7 @@ coverage.
 | Explicit time zones | `times.py`; applied across `health_wellness`, `activity_management`, `activity_analysis`, `gear_management`, `training`, `weight_management`, `devices`, `analytics` | Every curated time is `*_gmt` (ISO, `Z`) plus `*_local` (ISO with its UTC offset, from the record's own offset, else the profile's `timeZone`). Raw payloads keep their shape and gain local siblings and `utcOffsetHours`. On a day the profile zone's clocks change, day-level payloads place each time by that zone and add `utcOffsetHoursAfterChange` and `clockChangeGmt` (`times.clock_change`). |
 | Distance source check | `distance_check.py`; used by `activity_management.get_activity` | For runs, walks and hikes, `distance_check`: which sensor supplied distance (FIT message 22, undocumented) and the recorded distance against the GPS track's own length; warns past 5%. A paired strap set to supply pace and distance can overstate it: an HRM 600 set to Always read 24–40% long across six weeks of runs. |
 | Diagnostics (1 tool) | `diagnostics.py`, `payload_recording.py`, `field_coverage.py` | `inspect_garmin`: runs one read-only tool with its Garmin replies recorded and returns them, optionally with the fields its output leaves out; or GETs one Garmin Connect API path. `find`/`fields` narrow a reply; replies cap at ~20 KB. Registered in both servers. |
-| Health Snapshot & ECG (4 tools) | `health_snapshots.py` | Needs garminconnect 0.3.20. `get_health_snapshots` / `get_health_snapshot`: the watch's two-minute readings, curated (heart rate, respiration, stress, SpO2 as avg/min/max; HRV RMSSD and SDRR; HR zones; device), times from the record's own GMT/local pair, per-second samples on request as seconds from the start. `get_ecg_recordings` / `get_ecg`: from `ghs.garmin.com`, curated from the live reply (rhythm, average heart rate, HRV RMSSD, wrist, symptoms, app version, device, and for one recording its lead and sampling); time from the GMT `startTime` epoch with the recording's own `timeZoneOffsetInSeconds`; the 128 Hz waveform only with `include_waveform`. |
+| Health Snapshot & ECG (4 tools) | `health_snapshots.py` | Needs garminconnect 0.3.20 or later. `get_health_snapshots` / `get_health_snapshot`: the watch's two-minute readings, curated (heart rate, respiration, stress, SpO2 as avg/min/max; HRV RMSSD and SDRR; HR zones; device), times from the record's own GMT/local pair, per-second samples on request as seconds from the start. `get_ecg_recordings` / `get_ecg`: from `ghs.garmin.com`, curated from the live reply (rhythm, average heart rate, HRV RMSSD, wrist, symptoms, app version, device, and for one recording its lead and sampling); time from the GMT `startTime` epoch with the recording's own `timeZoneOffsetInSeconds`; the 128 Hz waveform only with `include_waveform`. |
 | Power zones (1 tool) | `user_profile.py` (`get_power_zones`) | garminconnect 0.3.20's `get_power_zones()`: per sport, FTP and each zone from/to in watts and % of FTP; a floor of 0 above zone 1 is a zone the sport does not use. |
 | Fastest splits (1 tool) | `activity_management.py` (`get_fastest_splits`) | garminconnect 0.3.20's `get_fastest_splits()`: Garmin's best 1K, mile, 5K (and longer) efforts in a date range, ranked per distance, with pace in the account's units and the activity_id. Bests come from each activity's recorded distance, as the description says; no distance check runs. |
 | Running economy (2 tools) | `training.py` (`get_running_economy`, `get_running_economy_history`) | garminconnect 0.3.20's `get_running_economy()` / `get_running_economy_range()`: Garmin's score and classification, the latest as of a date, or each scored day or week over up to a year (Garmin's limit). Unscored periods are counted, not listed; keys Garmin adds pass through by name. The score is returned as Garmin sends it, with no unit, as Garmin Connect shows it; Garmin describes running economy as oxygen per kg per km, lower being less energy, so it has no account-unit companion. `get_running_economy` adds `band` and `next_band` from Garmin Connect's help table (`_ECONOMY_BANDS`), worked out from the score rather than Garmin's classification spelling. Weekly history periods are 7-day spans from `start_date`. `feedback` is Garmin Connect's coaching phrase for the classification (`_ECONOMY_FEEDBACK`), copied word for word from the website's `reportswidget.properties` (`re_feedback_<CLASS>`), since Garmin's reply carries only the classification. |
@@ -68,7 +68,7 @@ coverage.
 - **`mcp` stays capped `<2`.** mcp 2.x renames `mcp.server.fastmcp` -> `mcp.server.mcpserver`
   (`FastMCP` -> `MCPServer`); the server is not ported. Don't remove the upper bound
   until that port is done.
-- **`garminconnect==0.3.20` stays pinned exactly** (`pyproject.toml` and `uv.lock`;
+- **`garminconnect==0.3.21` stays pinned exactly** (`pyproject.toml` and `uv.lock`;
   `tests/unit/test_project_dependencies.py` checks both). Do **not** downgrade to
   0.2.x, and do not go below 0.3.5 (CVE-2026-54447: ≤0.3.4 writes the token store
   world-readable). Each version change is its own PR.
@@ -474,7 +474,7 @@ coverage.
 Read this before reconciling an upstream merge — it explains the *intent* behind
 each divergence so a merge doesn't silently undo a deliberate decision.
 
-- **Pin `garminconnect==0.3.20`.** Why: the stored-token format and session restore
+- **Pin `garminconnect==0.3.21`.** Why: the stored-token format and session restore
   (`session_manager`, token import) depend on the 0.3.x client API
   (`garmin.client.dumps/loads/dump`, di-token fields); 0.2.x is incompatible.
   0.3.5 is the security floor: ≤0.3.4 writes `garmin_tokens.json` world-readable
@@ -652,7 +652,7 @@ upstream bug fix, which has to be taken whole.
 
 **Watch items during conflict resolution:**
 
-- `pyproject.toml` — keep `garminconnect==0.3.20` (0.3.5 minimum; CVE-2026-54447)
+- `pyproject.toml` — keep `garminconnect==0.3.21` (0.3.5 minimum; CVE-2026-54447)
   unless you re-verify token import.
 - `__init__.py` / `remote.py` — ensure `analytics` stays registered in both,
   `auth_tools` stays registered in `__init__.py` **only**, and the `/import-token`
