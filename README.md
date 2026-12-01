@@ -267,8 +267,9 @@ sign-in page (OPERATIONS.md covers backups and recovery).
 
 - **Rate limits:** sign-in 8 attempts per 5 minutes per email and client IP;
   2FA 8 per 5 minutes per pending sign-in; token import 10 per 5 minutes per
-  IP. The client IP is the last `X-Forwarded-For` hop, which the client cannot
-  choose.
+  IP. The client IP is the edge proxy's `X-Real-IP`; Railway passes
+  `X-Forwarded-For` on as the client wrote it, so that header is not trusted
+  where `X-Real-IP` is present.
 - **Security headers** on every response: HSTS, `nosniff`,
   `X-Frame-Options: DENY`, a strict CSP (`default-src 'none'`; forms may
   send the browser only to this server, this computer and the sign-in return

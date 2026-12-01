@@ -197,17 +197,37 @@ def test_token_hash_migration_is_safe_and_idempotent(tmp_path):
 class _IPReq:
     """Minimal request stand-in for _client_ip()."""
 
-    def __init__(self, xff=None, peer=None):
+    def __init__(self, xff=None, peer=None, real_ip=None):
         self.headers = {"x-forwarded-for": xff} if xff is not None else {}
+        if real_ip is not None:
+            self.headers["x-real-ip"] = real_ip
         self.client = SimpleNamespace(host=peer) if peer else None
 
 
-def test_client_ip_uses_last_xff_hop_not_client_supplied_first():
-    """The first XFF entry is client-supplied; the last is appended by our edge.
+def test_client_ip_is_the_edges_x_real_ip_not_a_forwarded_for_the_client_wrote():
+    """Railway passes X-Forwarded-For on as the client sent it, so a made-up
+    entry there would mint a fresh limiter bucket per request; X-Real-IP is
+    the address that connected to the edge."""
+    from garmin_mcp.oauth_provider import _client_ip
 
-    Keying the limiter on the first entry would let an attacker mint a fresh bucket
-    per request and bypass rate limiting entirely.
-    """
+    req = _IPReq(xff="203.0.113.7", real_ip="74.105.49.95", peer="100.64.0.16")
+    assert _client_ip(req) == "74.105.49.95"
+
+
+def test_a_made_up_forwarded_for_cannot_mint_buckets_past_the_limiter():
+    from garmin_mcp.oauth_provider import _RateLimiter, _client_ip
+
+    limiter = _RateLimiter(max_attempts=10, window_seconds=3600)
+    allowed = [
+        limiter.allow(_client_ip(_IPReq(xff=f"203.0.113.{i}", real_ip="74.105.49.95")))
+        for i in range(1, 12)
+    ]
+    assert allowed == [True] * 10 + [False]
+
+
+def test_client_ip_uses_last_xff_hop_without_x_real_ip():
+    """Behind a proxy that appends to X-Forwarded-For and sets no X-Real-IP,
+    the last entry is the one the proxy added; the first is the client's."""
     from garmin_mcp.oauth_provider import _client_ip
 
     req = _IPReq(xff="1.1.1.1, 2.2.2.2, 203.0.113.9")
