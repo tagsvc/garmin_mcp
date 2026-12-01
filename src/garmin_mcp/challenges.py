@@ -7,7 +7,6 @@ import re
 import datetime
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import profile_time_zone, put_times
 from garmin_mcp.units import METERS_PER_MILE, account_unit_system, add_account_units, is_imperial
@@ -402,7 +401,7 @@ def register_tools(app):
     """Register all challenges-related tools with the MCP server app"""
 
     @app.tool()
-    async def get_goals(ctx: Context, goal_type: str = "active") -> str:
+    async def get_goals(goal_type: str = "active") -> str:
         """Get Garmin Connect goals (active, future, or past).
 
         Reads goals the way Garmin Connect's Goals page does, so named
@@ -429,7 +428,7 @@ def register_tools(app):
             return f"Error retrieving {goal_type} goals: {str(e)}"
 
     @app.tool()
-    async def get_personal_record(ctx: Context) -> str:
+    async def get_personal_record() -> str:
         """Get personal records for user
 
         Distance and elevation records also carry distance_meters /
@@ -443,7 +442,7 @@ def register_tools(app):
         and date is that local day.
         """
         try:
-            records = get_client(ctx).get_personal_record()
+            records = get_client().get_personal_record()
             if not records:
                 return "No personal records found."
 
@@ -499,7 +498,7 @@ def register_tools(app):
                 # late for an evening activity. The profile's zone places them;
                 # day records keep Garmin's own pair.
                 if record.get("prStartTimeLocal") is None and zone is None:
-                    zone = profile_time_zone(get_client(ctx))
+                    zone = profile_time_zone(get_client())
                 if put_times(curated_record, "pr_start_time",
                              record.get("prStartTimeGmt"), record.get("prStartTimeLocal"), zone=zone):
                     curated_record["local_time_zone"] = zone
@@ -518,10 +517,10 @@ def register_tools(app):
             return f"Error retrieving personal records: {str(e)}"
 
     @app.tool()
-    async def get_earned_badges(ctx: Context) -> str:
+    async def get_earned_badges() -> str:
         """Get earned badges for user"""
         try:
-            badges = get_client(ctx).get_earned_badges()
+            badges = get_client().get_earned_badges()
             if not badges:
                 return "No earned badges found."
 
@@ -584,7 +583,7 @@ def register_tools(app):
             return f"Error retrieving earned badges: {str(e)}"
 
     @app.tool()
-    async def get_adhoc_challenges(ctx: Context, start: int = 0, limit: int = 20) -> str:
+    async def get_adhoc_challenges(start: int = 0, limit: int = 20) -> str:
         """Get user-created social/group challenges (e.g., step competitions with friends)
 
         Returns challenges created by users to compete with connections. These are
@@ -595,7 +594,7 @@ def register_tools(app):
             limit: Maximum number of challenges to return (default 20, max 100)
         """
         try:
-            challenges = get_client(ctx).get_adhoc_challenges(start, min(limit, 100))
+            challenges = get_client().get_adhoc_challenges(start, min(limit, 100))
             if not challenges:
                 return "No adhoc challenges found."
 
@@ -636,7 +635,7 @@ def register_tools(app):
             return f"Error retrieving adhoc challenges: {str(e)}"
 
     @app.tool()
-    async def get_available_badge_challenges(ctx: Context, start: int = 1, limit: int = 20) -> str:
+    async def get_available_badge_challenges(start: int = 1, limit: int = 20) -> str:
         """Get official Garmin badge challenges available to join
 
         Returns monthly/seasonal challenges from Garmin that the user can join.
@@ -650,7 +649,7 @@ def register_tools(app):
             limit: Maximum number of challenges to return (default 20, max 100)
         """
         try:
-            challenges = get_client(ctx).get_available_badge_challenges(start, min(limit, 100))
+            challenges = get_client().get_available_badge_challenges(start, min(limit, 100))
             if not challenges:
                 return "No available badge challenges found."
 
@@ -675,7 +674,7 @@ def register_tools(app):
             return f"Error retrieving available badge challenges: {str(e)}"
 
     @app.tool()
-    async def get_badge_challenges(ctx: Context, start: int = 1, limit: int = 20) -> str:
+    async def get_badge_challenges(start: int = 1, limit: int = 20) -> str:
         """Get badge challenges the user has completed.
 
         Returns the completed badge-challenge history and earned dates. For
@@ -689,7 +688,7 @@ def register_tools(app):
             limit: Maximum number of challenges to return (default 20, max 100)
         """
         try:
-            challenges = get_client(ctx).get_badge_challenges(start, min(limit, 100))
+            challenges = get_client().get_badge_challenges(start, min(limit, 100))
             if not challenges:
                 return "No badge challenges found."
 
@@ -714,7 +713,7 @@ def register_tools(app):
             return f"Error retrieving badge challenges: {str(e)}"
 
     @app.tool()
-    async def get_non_completed_badge_challenges(ctx: Context, 
+    async def get_non_completed_badge_challenges(
         start: int = 1, limit: int = 20
     ) -> str:
         """Get badge challenges currently in progress (not yet completed)
@@ -730,7 +729,7 @@ def register_tools(app):
             limit: Maximum number of challenges to return (default 20, max 100)
         """
         try:
-            challenges = get_client(ctx).get_non_completed_badge_challenges(
+            challenges = get_client().get_non_completed_badge_challenges(
                 start, min(limit, 100)
             )
             if not challenges:
@@ -755,14 +754,14 @@ def register_tools(app):
             return f"Error retrieving in-progress badge challenges: {str(e)}"
 
     @app.tool()
-    async def get_race_predictions(ctx: Context) -> str:
+    async def get_race_predictions() -> str:
         """Get predicted race times based on current fitness level
 
         Returns Garmin's predictions for 5K, 10K, half marathon, and marathon
         finish times based on the user's recent training data and VO2 max.
         """
         try:
-            predictions = get_client(ctx).get_race_predictions()
+            predictions = get_client().get_race_predictions()
             if not predictions:
                 return "No race predictions found."
 
@@ -794,7 +793,7 @@ def register_tools(app):
             return f"Error retrieving race predictions: {str(e)}"
 
     @app.tool()
-    async def get_inprogress_virtual_challenges(ctx: Context, start: int = 1, limit: int = 20) -> str:
+    async def get_inprogress_virtual_challenges(start: int = 1, limit: int = 20) -> str:
         """Get in-progress virtual challenges/expeditions
 
         Returns virtual challenges (like walking expeditions on famous trails)
@@ -809,7 +808,7 @@ def register_tools(app):
             limit: Maximum number of challenges to return (default 20, max 100)
         """
         try:
-            challenges = get_client(ctx).get_inprogress_virtual_challenges(
+            challenges = get_client().get_inprogress_virtual_challenges(
                 start, min(limit, 100)
             )
             if not challenges:

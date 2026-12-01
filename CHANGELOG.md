@@ -5,6 +5,24 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Tool signatures are upstream's: no unused ctx — 2026-12-01
+
+157 tools took `ctx: Context` only to call `get_client(ctx)`, and
+`get_client` ignores it: the caller comes from the request's contextvar. The
+parameter changed upstream's signature line on every upstream tool, which made
+the commonest merge conflict (FORK.md's "recurring conflict": upstream inserts
+a tool before one whose signature differs here). They now take no `ctx` and
+call `get_client()`, with no change in behaviour.
+
+- 154 of upstream's 158 tools now have upstream's exact signature header; the
+  other four take parameters this fork adds. The four analytics report tools
+  keep `ctx`, which they use for the caller's user id.
+- Bodies keep `get_client()` rather than upstream's `garmin_client`: through
+  the module proxy every remote call would gain the stdio server's call
+  timeout and its "Re-run 'garmin-mcp-auth'" hints.
+- The `Context` import goes from the 17 modules that no longer use it.
+- `tests/unit/test_tool_signatures.py` fails on a tool whose `ctx` does nothing
+  but find its client. Full suite green, the two-user remote test included.
 ## Sign-in findings from the security review — 2026-12-01
 
 The security reviewer's findings in the remote sign-in code, each with a test

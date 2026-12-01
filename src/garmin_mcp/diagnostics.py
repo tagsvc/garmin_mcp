@@ -18,8 +18,6 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from mcp.server.fastmcp import Context
-
 from garmin_mcp import field_coverage, payload_recording
 from garmin_mcp.client_resolver import get_client
 
@@ -147,7 +145,6 @@ def register_tools(app):
 
     @app.tool()
     async def inspect_garmin(
-        ctx: Context,
         tool: Optional[str] = None,
         arguments: Optional[Dict[str, Any]] = None,
         endpoint: Optional[str] = None,
@@ -205,7 +202,7 @@ def register_tools(app):
                     "with any query in params."
                 )
             try:
-                reply = get_client(ctx).connectapi(endpoint, params=params or None)
+                reply = get_client().connectapi(endpoint, params=params or None)
             except Exception as error:
                 return f"Garmin refused {endpoint}: {type(error).__name__}: {str(error)[:300]}"
             replies = [(endpoint, reply)]

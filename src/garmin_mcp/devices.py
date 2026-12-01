@@ -5,7 +5,6 @@ Device-related functions for Garmin Connect MCP Server
 import json
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import profile_time_zone, put_times
 
@@ -23,7 +22,7 @@ def register_tools(app):
     """Register all device-related tools with the MCP server app"""
 
     @app.tool()
-    async def get_devices(ctx: Context) -> str:
+    async def get_devices() -> str:
         """Get all Garmin devices associated with the user account
 
         device_type is Garmin's type name ("Garmin fenix 8"); a scale has none.
@@ -35,7 +34,7 @@ def register_tools(app):
         and sleep; get_primary_training_device names the training device.
         """
         try:
-            devices = get_client(ctx).get_devices()
+            devices = get_client().get_devices()
             if not devices:
                 return "No devices found."
 
@@ -92,14 +91,14 @@ def register_tools(app):
             return f"Error retrieving devices: {str(e)}"
 
     @app.tool()
-    async def get_device_last_used(ctx: Context) -> str:
+    async def get_device_last_used() -> str:
         """Get information about the last used Garmin device
 
         last_upload_time_gmt is the last sync; last_upload_time_local uses the
         Garmin profile's time zone (named in local_time_zone).
         """
         try:
-            device = get_client(ctx).get_device_last_used()
+            device = get_client().get_device_last_used()
             if not device:
                 return "No last used device found."
 
@@ -116,7 +115,7 @@ def register_tools(app):
             # epoch carries no offset, so local uses the profile's zone.
             upload_time_ms = device.get("lastUsedDeviceUploadTime")
             if upload_time_ms:
-                zone = profile_time_zone(get_client(ctx))
+                zone = profile_time_zone(get_client())
                 if put_times(curated, "last_upload_time", upload_time_ms, zone=zone):
                     curated["local_time_zone"] = zone
 
@@ -132,7 +131,7 @@ def register_tools(app):
             return f"Error retrieving last used device: {str(e)}"
 
     @app.tool()
-    async def get_device_settings(ctx: Context, device_id: Optional[Union[int, str]] = None) -> str:
+    async def get_device_settings(device_id: Optional[Union[int, str]] = None) -> str:
         """Get settings for a specific Garmin device
 
         Returns device configuration including time/date format, units,
@@ -144,7 +143,7 @@ def register_tools(app):
                 get_device_last_used)
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             if device_id is None:
                 last_used = client.get_device_last_used()
                 if not last_used:
@@ -242,14 +241,14 @@ def register_tools(app):
             return f"Error retrieving device settings: {str(e)}"
 
     @app.tool()
-    async def get_primary_training_device(ctx: Context) -> str:
+    async def get_primary_training_device() -> str:
         """Get information about the primary training device
 
         Returns details about the device designated as primary for training
         metrics, along with other wearable devices on the account.
         """
         try:
-            data = get_client(ctx).get_primary_training_device()
+            data = get_client().get_primary_training_device()
             if not data:
                 return "No primary training device found."
 
@@ -293,7 +292,7 @@ def register_tools(app):
             return f"Error retrieving primary training device: {str(e)}"
 
     @app.tool()
-    async def get_device_solar_data(ctx: Context, device_id: Union[int, str], date: str) -> str:
+    async def get_device_solar_data(device_id: Union[int, str], date: str) -> str:
         """Get solar data for a specific device
 
         Returns a per-day summary of solar charging for devices with solar panels
@@ -310,7 +309,7 @@ def register_tools(app):
             "This device may not have solar capabilities."
         )
         try:
-            solar_data = get_client(ctx).get_device_solar_data(device_id, date)
+            solar_data = get_client().get_device_solar_data(device_id, date)
             if not solar_data:
                 return f"No solar data found for device ID {device_id} on {date}."
 
@@ -369,13 +368,13 @@ def register_tools(app):
         return f"{hours:02d}:{mins:02d}"
 
     @app.tool()
-    async def get_device_alarms(ctx: Context) -> str:
+    async def get_device_alarms() -> str:
         """Get alarms from all Garmin devices
 
         Returns all configured alarms with their schedules, sounds, and enabled status.
         """
         try:
-            alarms = get_client(ctx).get_device_alarms()
+            alarms = get_client().get_device_alarms()
             if not alarms:
                 return "No device alarms found."
 
@@ -423,7 +422,7 @@ def register_tools(app):
             return f"Error retrieving device alarms: {str(e)}"
 
     @app.tool()
-    async def get_sensors(ctx: Context) -> str:
+    async def get_sensors() -> str:
         """List paired sensors with battery level and last connection.
 
         Covers straps, pods and scales — anything paired that is not the watch
@@ -444,7 +443,7 @@ def register_tools(app):
         zone, named by local_time_zone) label it.
         """
         try:
-            data = get_client(ctx).get_sensors()
+            data = get_client().get_sensors()
             if not isinstance(data, list):
                 return json.dumps(data, indent=2)
 
@@ -462,7 +461,7 @@ def register_tools(app):
             # FORK: lastConnected is GMT with no zone: it matches activities'
             # GMT end times to the second. It stays as sent -- pages read it --
             # with labelled times beside it.
-            zone = profile_time_zone(get_client(ctx))
+            zone = profile_time_zone(get_client())
 
             def label(target: Dict[str, Any], value: Any) -> None:
                 if put_times(target, "last_connected", value, zone=zone):

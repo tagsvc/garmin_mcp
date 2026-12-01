@@ -280,7 +280,7 @@ async def test_an_upstream_style_tool_using_the_bare_global_works_in_remote_mode
     Upstream is stdio-only, so every tool it writes calls the module-level
     `garmin_client` global directly. Without the proxy that global would be None
     in remote mode and each merge would mean hand-migrating every new tool to
-    `get_client(ctx)`; a missed one would crash at runtime for real users.
+    `get_client()`; a missed one would crash at runtime for real users.
 
     The module below is written exactly the way upstream writes them -- no ctx
     parameter, bare global -- and must work.

@@ -219,7 +219,7 @@ def test_each_call_is_recorded_once_whichever_way_a_tool_reaches_garmin():
     set_global_client(garmin)
     try:
         with payload_recording.recording() as calls:
-            get_client().get_stats("d")                        # a tool's get_client(ctx)
+            get_client().get_stats("d")                        # a tool's get_client()
             _ResolvingGarminProxy().get_stats("d")             # remote module global
             _GarminProxy(garmin, timeout=0).get_stats("d")     # stdio module global
             _GarminProxy(garmin, timeout=0).client.connectapi("/course-service/course/7")

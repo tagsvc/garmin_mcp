@@ -6,7 +6,6 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import put_times
 from garmin_mcp.units import (
@@ -123,7 +122,7 @@ def register_tools(app):
     """Register all gear management tools with the MCP server app"""
 
     @app.tool()
-    async def get_gear(ctx: Context, include_stats: bool = True) -> str:
+    async def get_gear(include_stats: bool = True) -> str:
         """Get all gear registered with the user account
 
         Returns complete gear inventory including free-text notes, usage statistics,
@@ -147,13 +146,13 @@ def register_tools(app):
         """
         try:
             # 1. Get user_profile_id automatically from last used device
-            device_info = get_client(ctx).get_device_last_used()
+            device_info = get_client().get_device_last_used()
             if not device_info:
                 return "Could not retrieve user profile. Please ensure you have a synced device."
             user_profile_id = device_info.get("userProfileNumber")
 
             # 2. Get all gear
-            gear_list = get_client(ctx).get_gear(user_profile_id)
+            gear_list = get_client().get_gear(user_profile_id)
             if not gear_list:
                 return "No gear found."
 
@@ -183,7 +182,7 @@ def register_tools(app):
                 )
 
             # 3. Get defaults to map gear -> activity types
-            defaults_list = get_client(ctx).get_gear_defaults(user_profile_id) or []
+            defaults_list = get_client().get_gear_defaults(user_profile_id) or []
             defaults_by_uuid = {}
             for d in defaults_list:
                 uuid = d.get("uuid")
@@ -197,7 +196,7 @@ def register_tools(app):
 
             # 4. Build curated gear list
             # Miles come from Garmin's meters, not from the rounded km.
-            imperial = is_imperial(account_unit_system(get_client(ctx)))
+            imperial = is_imperial(account_unit_system(get_client()))
             curated_gear = []
             active_count = 0
             retired_count = 0
@@ -327,7 +326,7 @@ def register_tools(app):
             return f"Error retrieving gear: {str(e)}"
 
     @app.tool()
-    async def add_gear_to_activity(ctx: Context, activity_id: int, gear_uuid: str) -> str:
+    async def add_gear_to_activity(activity_id: int, gear_uuid: str) -> str:
         """Associate gear with an activity
 
         Links a specific piece of gear (like shoes, bike, etc.) to an activity.
@@ -337,7 +336,7 @@ def register_tools(app):
             gear_uuid: UUID of the gear to add (get from get_gear)
         """
         try:
-            get_client(ctx).add_gear_to_activity(gear_uuid, activity_id)
+            get_client().add_gear_to_activity(gear_uuid, activity_id)
 
             return json.dumps(
                 {
@@ -357,7 +356,7 @@ def register_tools(app):
             return f"Error adding gear to activity: {str(e)}"
 
     @app.tool()
-    async def remove_gear_from_activity(ctx: Context, activity_id: int, gear_uuid: str) -> str:
+    async def remove_gear_from_activity(activity_id: int, gear_uuid: str) -> str:
         """Remove gear association from an activity
 
         Unlinks a specific piece of gear from an activity.
@@ -367,7 +366,7 @@ def register_tools(app):
             gear_uuid: UUID of the gear to remove
         """
         try:
-            get_client(ctx).remove_gear_from_activity(gear_uuid, activity_id)
+            get_client().remove_gear_from_activity(gear_uuid, activity_id)
 
             return json.dumps(
                 {
@@ -388,7 +387,7 @@ def register_tools(app):
 
     @app.tool()
     async def get_gear_activities(
-        ctx: Context, gear_uuid: str, limit: int = 1000
+        gear_uuid: str, limit: int = 1000
     ) -> str:
         """List every activity a given piece of gear was used on.
 
@@ -410,7 +409,7 @@ def register_tools(app):
             limit: Maximum activities to return (default 1000).
         """
         try:
-            data = get_client(ctx).get_gear_activities(gear_uuid, limit=limit)
+            data = get_client().get_gear_activities(gear_uuid, limit=limit)
             if not isinstance(data, list):
                 return json.dumps(data, indent=2)
 
@@ -440,7 +439,7 @@ def register_tools(app):
                         "total_distance_m": round(total_m, 2),
                         "activities": curated,
                     },
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                 ),
                 indent=2,
             )

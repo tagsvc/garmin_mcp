@@ -215,7 +215,7 @@ def create_test_app(module, mock_client):
     # Configure the module with mock client
     module.configure(mock_client)
 
-    # Also set in client_resolver so get_client(ctx) works
+    # Also set in client_resolver so get_client() works
     set_global_client(mock_client)
 
     # Create app and register tools

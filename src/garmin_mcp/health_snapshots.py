@@ -14,8 +14,6 @@ import json
 import re
 from typing import Any, Dict, List, Optional
 
-from mcp.server.fastmcp import Context
-
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import gmt, offset_from_pair, profile_time_zone, put_times
 
@@ -223,7 +221,7 @@ def register_tools(app):
     """Register the Health Snapshot and ECG tools with the MCP server app"""
 
     @app.tool()
-    async def get_health_snapshots(ctx: Context, start_date: str, end_date: Optional[str] = None) -> str:
+    async def get_health_snapshots(start_date: str, end_date: Optional[str] = None) -> str:
         """List your Health Snapshots: two-minute readings the watch takes on request.
 
         Each snapshot gives heart rate (heart_rate_bpm), respiration
@@ -241,7 +239,7 @@ def register_tools(app):
             end_date: Last day, YYYY-MM-DD (default: start_date).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             data = client.get_health_snapshots_range(start_date, end_date or start_date)
             entries = [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
             if not entries:
@@ -254,7 +252,7 @@ def register_tools(app):
 
     @app.tool()
     async def get_health_snapshot(
-        ctx: Context, snapshot_id: str, date: str, include_samples: bool = False
+        snapshot_id: str, date: str, include_samples: bool = False
     ) -> str:
         """One Health Snapshot, optionally with its per-second samples.
 
@@ -271,7 +269,7 @@ def register_tools(app):
             include_samples: Also return the per-second samples (default False).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             entry = client.get_health_snapshot(date, snapshot_id)
             if not isinstance(entry, dict) or not entry:
                 return f"No Health Snapshot {snapshot_id} on {date}."
@@ -288,7 +286,7 @@ def register_tools(app):
             return f"Error retrieving Health Snapshot {snapshot_id}: {str(e)}"
 
     @app.tool()
-    async def get_ecg_recordings(ctx: Context, start_date: str, end_date: Optional[str] = None) -> str:
+    async def get_ecg_recordings(start_date: str, end_date: Optional[str] = None) -> str:
         """List your ECG recordings (the watch's ECG app) in a date range.
 
         Each recording gives its rhythm (Garmin's classification, e.g.
@@ -310,7 +308,7 @@ def register_tools(app):
             end_date: Last day, YYYY-MM-DD (default: start_date).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             end = end_date or start_date
             entries, errors, complete = _list_ecgs(client, start_date, end)
             if not entries:
@@ -335,7 +333,7 @@ def register_tools(app):
             return f"Error retrieving ECG recordings: {str(e)}"
 
     @app.tool()
-    async def get_ecg(ctx: Context, ecg_id: str, include_waveform: bool = False) -> str:
+    async def get_ecg(ecg_id: str, include_waveform: bool = False) -> str:
         """One ECG recording: its summary, the reading's sampling and, if asked, the waveform.
 
         The summary is as in get_ecg_recordings. The reading gives the lead
@@ -352,7 +350,7 @@ def register_tools(app):
             include_waveform: Also return the waveform samples (default False).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             data = client.get_ecg(ecg_id)
             if not isinstance(data, dict) or not data:
                 return f"No ECG recording {ecg_id}."

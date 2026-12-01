@@ -13,7 +13,6 @@ from garminconnect import (
     GarminConnectTooManyRequestsError,
 )
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import local_today, put_times
 from garmin_mcp.units import (
@@ -704,7 +703,7 @@ def register_tools(app):
 
     @app.tool()
     async def get_progress_summary_between_dates(
-        ctx: Context, start_date: str, end_date: str, metric: str
+        start_date: str, end_date: str, metric: str
     ) -> str:
         """Get progress summary for a metric between dates
 
@@ -724,7 +723,7 @@ def register_tools(app):
         returned as Garmin sends it, with unit "unknown".
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             summary_data = client.get_progress_summary_between_dates(
                 start_date, end_date, metric
             )
@@ -780,7 +779,7 @@ def register_tools(app):
             return f"Error retrieving progress summary: {str(e)}"
 
     @app.tool()
-    async def get_hill_score(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_hill_score(start_date: str, end_date: str) -> str:
         """Get hill score data between dates
 
         Args:
@@ -788,7 +787,7 @@ def register_tools(app):
             end_date: End date in YYYY-MM-DD format
         """
         try:
-            hill_score_data = get_client(ctx).get_hill_score(start_date, end_date)
+            hill_score_data = get_client().get_hill_score(start_date, end_date)
 
             if not hill_score_data:
                 return f"No hill score data found between {start_date} and {end_date}."
@@ -843,7 +842,7 @@ def register_tools(app):
             return f"Error retrieving hill score data: {str(e)}"
 
     @app.tool()
-    async def get_endurance_score(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_endurance_score(start_date: str, end_date: str) -> str:
         """Get endurance score data between dates
 
         Args:
@@ -959,7 +958,7 @@ def register_tools(app):
             return f"Error retrieving endurance score data: {str(e)}"
 
     @app.tool()
-    async def get_training_effect(ctx: Context, activity_id: int) -> str:
+    async def get_training_effect(activity_id: int) -> str:
         """Get training effect data for a specific activity.
 
         Uses activity details first. If Garmin returns HTTP 403 for that
@@ -1004,7 +1003,7 @@ def register_tools(app):
         )
 
     @app.tool()
-    async def get_hrv_data(ctx: Context, date: str, return_timeseries: bool = False) -> str:
+    async def get_hrv_data(date: str, return_timeseries: bool = False) -> str:
         """Get Heart Rate Variability (HRV) data
 
         Sleep window and readings: sleep_start_gmt/_local, sleep_end_gmt/_local
@@ -1015,7 +1014,7 @@ def register_tools(app):
             return_timeseries: If True, include detailed 5-minute HRV readings (can be large)
         """
         try:
-            hrv_data = get_client(ctx).get_hrv_data(date)
+            hrv_data = get_client().get_hrv_data(date)
             if not hrv_data:
                 return f"No HRV data found for {date}."
 
@@ -1075,7 +1074,7 @@ def register_tools(app):
             return f"Error retrieving HRV data: {str(e)}"
 
     @app.tool()
-    async def get_fitnessage_data(ctx: Context, date: str, details: bool = False) -> str:
+    async def get_fitnessage_data(date: str, details: bool = False) -> str:
         """Get fitness age data
 
         Args:
@@ -1084,7 +1083,7 @@ def register_tools(app):
                      with targets and improvement suggestions
         """
         try:
-            fitness_age = get_client(ctx).get_fitnessage_data(date)
+            fitness_age = get_client().get_fitnessage_data(date)
             if not fitness_age:
                 return f"No fitness age data found for {date}."
 
@@ -1154,7 +1153,7 @@ def register_tools(app):
             return f"Error retrieving fitness age data: {str(e)}"
 
     @app.tool()
-    async def get_training_status(ctx: Context, date: str) -> str:
+    async def get_training_status(date: str) -> str:
         """Get training status with curated metrics
 
         Returns comprehensive training status including load, VO2 max, recovery,
@@ -1165,7 +1164,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            status = _as_dict(get_client(ctx).get_training_status(date))
+            status = _as_dict(get_client().get_training_status(date))
             if not status:
                 return f"No training status data found for {date}."
 
@@ -1286,7 +1285,7 @@ def register_tools(app):
             return f"Error retrieving training status data: {str(e)}"
 
     @app.tool()
-    async def get_cycling_ftp(ctx: Context) -> str:
+    async def get_cycling_ftp() -> str:
         """Get the latest cycling Functional Threshold Power (FTP) data.
 
         Returns the most recent cycling FTP estimate available from Garmin.
@@ -1321,7 +1320,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_lactate_threshold(
-        ctx: Context,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
     ) -> str:
@@ -1352,13 +1350,13 @@ def register_tools(app):
         try:
             # Call API with appropriate parameters
             if start_date and end_date:
-                threshold = get_client(ctx).get_lactate_threshold(
+                threshold = get_client().get_lactate_threshold(
                     latest=False,
                     start_date=start_date,
                     end_date=end_date,
                 )
             else:
-                threshold = get_client(ctx).get_lactate_threshold(latest=True)
+                threshold = get_client().get_lactate_threshold(latest=True)
 
             if not threshold:
                 if start_date and end_date:
@@ -1436,26 +1434,26 @@ def register_tools(app):
             curated = {k: v for k, v in curated.items() if v is not None}
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving lactate threshold data: {str(e)}"
 
     @app.tool()
-    async def request_reload(ctx: Context, date: str) -> str:
+    async def request_reload(date: str) -> str:
         """Request reload of epoch data
 
         Args:
             date: Date in YYYY-MM-DD format
         """
         try:
-            result = get_client(ctx).request_reload(date)
+            result = get_client().request_reload(date)
             return json.dumps(result, indent=2)
         except Exception as e:
             return f"Error requesting data reload: {str(e)}"
 
     @app.tool()
-    async def get_training_load_trend(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_training_load_trend(start_date: str, end_date: str) -> str:
         """Get Garmin's daily acute and chronic training load over a date range.
 
         Returns, per day, Garmin's acute load (`atl`, the 7-day load), chronic load (`ctl`), their
@@ -1496,7 +1494,7 @@ def register_tools(app):
         while current <= end:
             date_str = current.isoformat()
             try:
-                data = get_client(ctx).get_training_status(date_str)
+                data = get_client().get_training_status(date_str)
                 if data:
                     # latestTrainingStatusData is a dict keyed by device ID, not
                     # the DTO directly. Pick the primary training device when
@@ -1590,7 +1588,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def get_training_load_balance(ctx: Context, date: str) -> str:
+    async def get_training_load_balance(date: str) -> str:
         """Get Garmin's Load Focus — the distribution of the trailing-month
         training load across Aerobic Low, Aerobic High, and Anaerobic intensity
         bands, plus the system's feedback phrase (e.g. AEROBIC_HIGH_SHORTAGE,
@@ -1609,7 +1607,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_training_status(date)
+            data = get_client().get_training_status(date)
         except Exception as e:
             return f"Error retrieving training load balance: {str(e)}"
 
@@ -1698,7 +1696,7 @@ def register_tools(app):
         return json.dumps(result, indent=2)
 
     @app.tool()
-    async def get_hrv_trend(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_hrv_trend(start_date: str, end_date: str) -> str:
         """Get HRV (Heart Rate Variability) trend over a date range.
 
         Returns daily HRV values and weekly rolling averages. Single-day HRV is too noisy
@@ -1730,7 +1728,7 @@ def register_tools(app):
         while current <= end:
             date_str = current.isoformat()
             try:
-                data = get_client(ctx).get_hrv_data(date_str)
+                data = get_client().get_hrv_data(date_str)
                 if data:
                     hrv_summary = data.get("hrvSummary") or {}
                     entry: Dict[str, Any] = {"date": date_str}
@@ -1781,7 +1779,7 @@ def register_tools(app):
         }, indent=2)
 
     @app.tool()
-    async def get_vo2max_trend(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_vo2max_trend(start_date: str, end_date: str) -> str:
         """Get VO2 max trend over a date range.
 
         Returns daily VO2 max estimates from Garmin's FirstBeat algorithm. Use this to track
@@ -1840,7 +1838,7 @@ def register_tools(app):
         range_measurements: Optional[Dict[str, Dict[str, float]]] = None
         try:
             range_supported, range_data = _get_max_metrics_range(
-                get_client(ctx), start_date, end_date
+                get_client(), start_date, end_date
             )
             if range_supported:
                 range_measurements = _extract_dated_vo2_measurements(range_data)
@@ -1867,7 +1865,7 @@ def register_tools(app):
                 method_names = ("get_training_status", "get_max_metrics")
 
             for method_name in method_names:
-                method = getattr(get_client(ctx), method_name, None)
+                method = getattr(get_client(), method_name, None)
                 if not callable(method):
                     continue
                 try:
@@ -1977,7 +1975,7 @@ def register_tools(app):
         return json.dumps(response, indent=2)
 
     @app.tool()
-    async def get_respiration_trend(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_respiration_trend(start_date: str, end_date: str) -> str:
         """Get overnight respiration rate trend over a date range.
 
         Elevated resting respiration rate (compared to personal baseline) is an early
@@ -2009,7 +2007,7 @@ def register_tools(app):
         while current <= end:
             date_str = current.isoformat()
             try:
-                data = get_client(ctx).get_respiration_data(date_str)
+                data = get_client().get_respiration_data(date_str)
                 if data:
                     entry: Dict[str, Any] = {"date": date_str}
                     avg_waking = data.get("avgWakingRespirationValue")
@@ -2262,7 +2260,7 @@ def register_tools(app):
         return json.dumps(add_account_units(result, account_unit_system(garmin_client)), indent=2)
 
     @app.tool()
-    async def get_running_economy(ctx: Context, date: Optional[str] = None) -> str:
+    async def get_running_economy(date: Optional[str] = None) -> str:
         """Get the latest Running Economy score (FORK) as of a date.
 
         Garmin's running economy score and its rating (classification, such as
@@ -2297,9 +2295,9 @@ def register_tools(app):
             except ValueError as e:
                 return f"Invalid date format: {e}. Use YYYY-MM-DD."
         # The profile zone's today, not the server's (UTC on Railway).
-        as_of = date or local_today(get_client(ctx)).isoformat()
+        as_of = date or local_today(get_client()).isoformat()
         try:
-            data = get_client(ctx).get_running_economy(as_of)
+            data = get_client().get_running_economy(as_of)
         except Exception as e:
             return f"Error retrieving running economy: {str(e)}"
 
@@ -2317,7 +2315,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_running_economy_history(
-        ctx: Context,
         start_date: str,
         end_date: str,
         aggregation: Literal["daily", "weekly"] = "daily",
@@ -2353,7 +2350,7 @@ def register_tools(app):
             return 'aggregation must be "daily" or "weekly".'
 
         try:
-            data = get_client(ctx).get_running_economy_range(
+            data = get_client().get_running_economy_range(
                 start_date, end_date, aggregation
             )
         except Exception as e:

@@ -48,7 +48,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_health_baselines(
-        ctx: Context,
         end_date: str | None = None,
         days: int = DEFAULT_DAYS,
         baseline_window: int = DEFAULT_BASELINE_WINDOW,
@@ -76,7 +75,7 @@ def register_tools(app):
             baseline_window: Rolling baseline window in days, capped by fetched history.
         """
         try:
-            rows = _daily_rows(get_client(ctx), end_date=end_date, days=days)
+            rows = _daily_rows(get_client(), end_date=end_date, days=days)
             if not rows:
                 return "No health data found for the requested window"
             return json.dumps(
@@ -88,7 +87,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_wellness_anomalies(
-        ctx: Context,
         end_date: str | None = None,
         days: int = DEFAULT_DAYS,
         baseline_window: int = DEFAULT_BASELINE_WINDOW,
@@ -109,7 +107,7 @@ def register_tools(app):
             z_threshold: Minimum absolute z-score to report.
         """
         try:
-            rows = _daily_rows(get_client(ctx), end_date=end_date, days=days)
+            rows = _daily_rows(get_client(), end_date=end_date, days=days)
             anomalies = _anomalies(
                 rows,
                 baseline_window=baseline_window,
@@ -130,7 +128,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_lagged_health_correlations(
-        ctx: Context,
         end_date: str | None = None,
         days: int = DEFAULT_DAYS,
         max_lag_days: int = 7,
@@ -147,7 +144,7 @@ def register_tools(app):
             max_lag_days: Largest lag to test, capped at 14 days.
         """
         try:
-            rows = _daily_rows(get_client(ctx), end_date=end_date, days=days)
+            rows = _daily_rows(get_client(), end_date=end_date, days=days)
             correlations = _lagged_correlations(rows, max_lag_days=max_lag_days)
             return json.dumps(
                 {
@@ -162,7 +159,7 @@ def register_tools(app):
             return f"Error calculating lagged correlations: {str(e)}"
 
     @app.tool()
-    async def get_weekly_health_review(ctx: Context, end_date: str | None = None) -> str:
+    async def get_weekly_health_review(end_date: str | None = None) -> str:
         """Create a compact weekly review from Garmin history.
 
         Three views of the week, each naming its dates:
@@ -183,7 +180,7 @@ def register_tools(app):
             end_date: Last date of the week in YYYY-MM-DD format. Defaults to today.
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             rows = _daily_rows(client, end_date=end_date, days=35)
             if len(rows) < 7:
                 return "Not enough health data found for a weekly review"

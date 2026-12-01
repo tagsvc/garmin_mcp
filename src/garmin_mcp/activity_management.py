@@ -6,7 +6,6 @@ import datetime
 import sys
 from typing import Any, Dict, List, Optional, Union
 
-from mcp.server.fastmcp import Context
 from garmin_mcp import distance_check
 from garmin_mcp.client_resolver import get_client
 from garmin_mcp.times import (
@@ -347,7 +346,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_activities_by_date(
-        ctx: Context,
         start_date: str,
         end_date: str,
         activity_type: str = "",
@@ -481,7 +479,7 @@ def register_tools(app):
             return f"Error retrieving activities by date: {str(e)}"
 
     @app.tool()
-    async def get_activities_fordate(ctx: Context, date: str) -> str:
+    async def get_activities_fordate(date: str) -> str:
         """Get activities for a specific date
 
         Distances, speeds and elevations are Garmin's metric values
@@ -496,7 +494,7 @@ def register_tools(app):
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_activities_fordate(date)
+            data = get_client().get_activities_fordate(date)
             if not data:
                 return f"No activities found for {date}"
 
@@ -539,13 +537,13 @@ def register_tools(app):
                 curated["activities"].append(activity)
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving activities for date: {str(e)}"
 
     @app.tool()
-    async def get_activity(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity(activity_id: Union[int, str]) -> str:
         """Get detailed information for a single activity.
 
         Returns a comprehensive summary including timing, distance, heart rate,
@@ -588,7 +586,7 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            activity = get_client(ctx).get_activity(activity_id)
+            activity = get_client().get_activity(activity_id)
             if not activity:
                 return f"No activity found with ID {activity_id}"
 
@@ -706,10 +704,10 @@ def register_tools(app):
             # Remove None values
             curated = {k: v for k, v in curated.items() if v is not None}
             if distance_check.applies(curated.get("type"), curated.get("distance_meters")):
-                checked = _distance_check(get_client(ctx), activity_id, curated["distance_meters"])
+                checked = _distance_check(get_client(), activity_id, curated["distance_meters"])
                 if checked:
                     curated["distance_check"] = checked
-            unit_system = account_unit_system(get_client(ctx))
+            unit_system = account_unit_system(get_client())
             # US fluid ounces, so a US account only: a UK one would read
             # imperial ounces, 4% larger.
             if unit_system == "statute_us" and isinstance(curated.get("sweat_loss_ml"), (int, float)):
@@ -720,7 +718,7 @@ def register_tools(app):
             return f"Error retrieving activity: {str(e)}"
 
     @app.tool()
-    async def set_activity_name(ctx: Context, activity_id: Union[int, str], activity_name: str) -> str:
+    async def set_activity_name(activity_id: Union[int, str], activity_name: str) -> str:
         """Set or update the name of an activity.
 
         Args:
@@ -733,7 +731,7 @@ def register_tools(app):
             if not activity_name:
                 return "Activity name cannot be empty"
 
-            get_client(ctx).set_activity_name(activity_id, activity_name)
+            get_client().set_activity_name(activity_id, activity_name)
 
             return json.dumps(
                 {
@@ -748,7 +746,7 @@ def register_tools(app):
             return f"Error updating activity name: {str(e)}"
 
     @app.tool()
-    async def set_activity_type(ctx: Context, activity_id: Union[int, str], type_key: str) -> str:
+    async def set_activity_type(activity_id: Union[int, str], type_key: str) -> str:
         """Change the activity type (sport) of an activity.
 
         Useful for reclassifying a mislabelled activity, e.g. flipping a run
@@ -763,7 +761,7 @@ def register_tools(app):
         try:
             activity_id = int(activity_id)
             type_key = type_key.strip()
-            client = get_client(ctx)
+            client = get_client()
 
             types = client.get_activity_types() or []
             match = next((t for t in types if t.get("typeKey") == type_key), None)
@@ -795,7 +793,6 @@ def register_tools(app):
 
     @app.tool()
     async def set_activity_description(
-        ctx: Context,
         activity_id: Union[int, str], description: str
     ) -> str:
         """Set or update the free-text description (notes) of an activity.
@@ -828,7 +825,6 @@ def register_tools(app):
 
     @app.tool()
     async def set_activity_event_type(
-        ctx: Context,
         activity_id: Union[int, str], event_type: str
     ) -> str:
         """Set the event type of an activity.
@@ -880,7 +876,6 @@ def register_tools(app):
 
     @app.tool()
     async def set_perceived_effort(
-        ctx: Context,
         activity_id: Union[int, str], rpe: float
     ) -> str:
         """Set the perceived effort (RPE) for an activity.
@@ -916,7 +911,7 @@ def register_tools(app):
             return f"Error updating perceived effort: {str(e)}"
 
     @app.tool()
-    async def set_activity_feel(ctx: Context, activity_id: Union[int, str], feel: int) -> str:
+    async def set_activity_feel(activity_id: Union[int, str], feel: int) -> str:
         """Set how an activity felt ('How did you feel?').
 
         Mirrors Garmin Connect's 5-point feel rating, stored as one of:
@@ -952,7 +947,7 @@ def register_tools(app):
             return f"Error updating activity feel: {str(e)}"
 
     @app.tool()
-    async def get_activity_splits(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_splits(activity_id: Union[int, str]) -> str:
         """Get splits for an activity
 
         Lap and nested length start_time_gmt timestamps are GMT (UTC).
@@ -976,7 +971,7 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            splits = get_client(ctx).get_activity_splits(activity_id)
+            splits = get_client().get_activity_splits(activity_id)
             if not splits:
                 return f"No splits found for activity with ID {activity_id}"
 
@@ -988,7 +983,7 @@ def register_tools(app):
                 "lap_count": len(laps),
                 "laps": []
             }
-            zone = profile_time_zone(get_client(ctx))
+            zone = profile_time_zone(get_client())
             if zone:
                 curated["local_time_zone"] = zone
 
@@ -1074,7 +1069,7 @@ def register_tools(app):
             return json.dumps(
                 add_account_units(
                     curated,
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                     swim=_laps_are_swim(laps),
                 ),
                 indent=2,
@@ -1083,7 +1078,7 @@ def register_tools(app):
             return f"Error retrieving activity splits: {str(e)}"
 
     @app.tool()
-    async def get_activity_typed_splits(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_typed_splits(activity_id: Union[int, str]) -> str:
         """Get typed splits for an activity
 
         Garmin's metric fields (distance in meters, speeds in m/s, elevation in
@@ -1107,14 +1102,14 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            typed_splits = get_client(ctx).get_activity_typed_splits(activity_id)
+            typed_splits = get_client().get_activity_typed_splits(activity_id)
             if not typed_splits:
                 return f"No typed splits found for activity with ID {activity_id}"
 
             return json.dumps(
                 add_account_units(
                     _label_split_times(typed_splits, "splits"),
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                     swim=isinstance(typed_splits, dict)
                     and _laps_are_swim(typed_splits.get('splits') or []),
                 ),
@@ -1124,7 +1119,7 @@ def register_tools(app):
             return f"Error retrieving activity typed splits: {str(e)}"
 
     @app.tool()
-    async def get_activity_split_summaries(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_split_summaries(activity_id: Union[int, str]) -> str:
         """Get split summaries for an activity
 
         Garmin's metric fields (distance in meters, speeds in m/s, elevation in
@@ -1146,14 +1141,14 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            split_summaries = get_client(ctx).get_activity_split_summaries(activity_id)
+            split_summaries = get_client().get_activity_split_summaries(activity_id)
             if not split_summaries:
                 return f"No split summaries found for activity with ID {activity_id}"
 
             return json.dumps(
                 add_account_units(
                     _label_split_times(split_summaries, "splitSummaries"),
-                    account_unit_system(get_client(ctx)),
+                    account_unit_system(get_client()),
                     swim=isinstance(split_summaries, dict)
                     and _laps_are_swim(split_summaries.get('splitSummaries') or []),
                 ),
@@ -1163,7 +1158,7 @@ def register_tools(app):
             return f"Error retrieving activity split summaries: {str(e)}"
 
     @app.tool()
-    async def get_activity_weather(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_weather(activity_id: Union[int, str]) -> str:
         """Get weather data for an activity.
 
         Garmin's weather endpoint returns temperatures in Fahrenheit (from the
@@ -1184,7 +1179,7 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            weather = get_client(ctx).get_activity_weather(activity_id)
+            weather = get_client().get_activity_weather(activity_id)
             if not weather:
                 return f"No weather data found for activity with ID {activity_id}"
 
@@ -1197,7 +1192,7 @@ def register_tools(app):
                 return round((value - 32) * 5 / 9, 1) if value is not None else None
 
             try:
-                unit_system = get_client(ctx).get_unit_system()
+                unit_system = get_client().get_unit_system()
             except Exception:
                 unit_system = None
 
@@ -1247,7 +1242,7 @@ def register_tools(app):
             # FORK: issue_time_gmt/_local, not upstream's bare "issue_time".
             # Garmin's issueDate carries +00:00; the report has no local
             # offset, so local uses the profile's zone.
-            zone = profile_time_zone(get_client(ctx))
+            zone = profile_time_zone(get_client())
             if put_times(curated, "issue_time", weather.get('issueDate'), zone=zone):
                 curated["local_time_zone"] = zone
 
@@ -1259,7 +1254,7 @@ def register_tools(app):
             return f"Error retrieving activity weather data: {str(e)}"
 
     @app.tool()
-    async def get_activity_hr_in_timezones(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_hr_in_timezones(activity_id: Union[int, str]) -> str:
         """Get heart rate data in different time zones for an activity
 
         Args:
@@ -1267,7 +1262,7 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            hr_zones = get_client(ctx).get_activity_hr_in_timezones(activity_id)
+            hr_zones = get_client().get_activity_hr_in_timezones(activity_id)
             if not hr_zones:
                 return f"No heart rate time zone data found for activity with ID {activity_id}"
 
@@ -1276,7 +1271,7 @@ def register_tools(app):
             return f"Error retrieving activity heart rate time zone data: {str(e)}"
 
     @app.tool()
-    async def get_activity_power_in_timezones(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_power_in_timezones(activity_id: Union[int, str]) -> str:
         """Get power distribution across training zones for an activity.
 
         Returns time spent in each power zone with watt thresholds and duration.
@@ -1287,7 +1282,7 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            power_zones = get_client(ctx).get_activity_power_in_timezones(activity_id)
+            power_zones = get_client().get_activity_power_in_timezones(activity_id)
             if not power_zones:
                 return f"No power zone data found for activity {activity_id}. Ensure the activity was recorded with a power meter."
 
@@ -1296,7 +1291,7 @@ def register_tools(app):
             return f"Error retrieving activity power zone data: {str(e)}"
 
     @app.tool()
-    async def get_activity_gear(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_gear(activity_id: Union[int, str]) -> str:
         """Get gear data used for an activity
 
         maximumMeters gets maximumMiles (statute) or maximumKm (metric).
@@ -1306,18 +1301,18 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            gear = get_client(ctx).get_activity_gear(activity_id)
+            gear = get_client().get_activity_gear(activity_id)
             if not gear:
                 return f"No gear data found for activity with ID {activity_id}"
 
             return json.dumps(
-                add_account_units(gear, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(gear, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving activity gear data: {str(e)}"
 
     @app.tool()
-    async def get_activity_exercise_sets(ctx: Context, activity_id: Union[int, str]) -> str:
+    async def get_activity_exercise_sets(activity_id: Union[int, str]) -> str:
         """Get exercise sets for strength training activities
 
         Garmin's set `weight` is grams (-1 or null when unweighted); each
@@ -1328,12 +1323,12 @@ def register_tools(app):
         """
         try:
             activity_id = int(activity_id)
-            exercise_sets = get_client(ctx).get_activity_exercise_sets(activity_id)
+            exercise_sets = get_client().get_activity_exercise_sets(activity_id)
             if not exercise_sets:
                 return f"No exercise sets found for activity with ID {activity_id}"
 
             return json.dumps(
-                _label_set_weights(exercise_sets, account_unit_system(get_client(ctx))), indent=2
+                _label_set_weights(exercise_sets, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving activity exercise sets: {str(e)}"
@@ -1428,13 +1423,13 @@ def register_tools(app):
             return f"Error updating activity exercise sets: {str(e)}"
 
     @app.tool()
-    async def count_activities(ctx: Context) -> str:
+    async def count_activities() -> str:
         """Get total count of activities in the user's Garmin account
 
         Returns the total number of activities recorded.
         """
         try:
-            count = get_client(ctx).count_activities()
+            count = get_client().count_activities()
             if count is None:
                 return "Unable to retrieve activity count"
 
@@ -1446,7 +1441,7 @@ def register_tools(app):
             return f"Error counting activities: {str(e)}"
 
     @app.tool()
-    async def get_activities(ctx: Context, start: int = 0, limit: int = 20) -> str:
+    async def get_activities(start: int = 0, limit: int = 20) -> str:
         """Get activities with pagination support.
 
         Retrieves a paginated list of activities ordered newest-first. Use this
@@ -1483,7 +1478,7 @@ def register_tools(app):
             # Cap limit at 100 for safety and performance
             limit = min(max(1, limit), 100)
 
-            activities = get_client(ctx).get_activities(start, limit)
+            activities = get_client().get_activities(start, limit)
             if not activities:
                 return f"No activities found at index {start}"
 
@@ -1525,14 +1520,13 @@ def register_tools(app):
                 curated["activities"].append(activity)
 
             return json.dumps(
-                add_account_units(curated, account_unit_system(get_client(ctx))), indent=2
+                add_account_units(curated, account_unit_system(get_client())), indent=2
             )
         except Exception as e:
             return f"Error retrieving activities: {str(e)}"
 
     @app.tool()
     async def create_manual_activity(
-        ctx: Context,
         type_key: str,
         date: str,
         duration_minutes: int,
@@ -1587,7 +1581,7 @@ def register_tools(app):
             name = activity_name.strip() or type_key.replace("_", " ").title()
             start_datetime = f"{date}T{start_time}:00.000"
 
-            zone = time_zone or profile_time_zone(get_client(ctx)) or "UTC"
+            zone = time_zone or profile_time_zone(get_client()) or "UTC"
 
             tracker.sending()
             result = garmin_client.create_manual_activity(
@@ -1660,14 +1654,14 @@ def register_tools(app):
             return f"Error deleting activity: {str(e)}"
 
     @app.tool()
-    async def get_activity_types(ctx: Context) -> str:
+    async def get_activity_types() -> str:
         """Get all available activity types
 
         Returns a list of all activity types supported by Garmin Connect,
         useful for filtering activities by type.
         """
         try:
-            activity_types = get_client(ctx).get_activity_types()
+            activity_types = get_client().get_activity_types()
             if not activity_types:
                 return "No activity types found"
 
@@ -1695,7 +1689,6 @@ def register_tools(app):
 
     @app.tool()
     async def get_fastest_splits(
-        ctx: Context,
         start_date: str,
         end_date: str,
         activity_type: str = "running",
@@ -1716,7 +1709,7 @@ def register_tools(app):
             number_of_bests: How many bests per distance (default 3).
         """
         try:
-            client = get_client(ctx)
+            client = get_client()
             data = client.get_fastest_splits(start_date, end_date, activity_type, number_of_bests)
             bests = _curate_fastest_splits(data)
             if not bests:

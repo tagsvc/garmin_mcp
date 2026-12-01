@@ -5,7 +5,6 @@ import json
 from datetime import date, timedelta
 from typing import Any, List
 
-from mcp.server.fastmcp import Context
 from garmin_mcp.client_resolver import get_client
 
 # The garmin_client will be set by the main file
@@ -61,10 +60,10 @@ def register_tools(app):
     """Register all women's health tools with the MCP server app"""
 
     @app.tool()
-    async def get_pregnancy_summary(ctx: Context) -> str:
+    async def get_pregnancy_summary() -> str:
         """Get pregnancy summary data"""
         try:
-            summary = get_client(ctx).get_pregnancy_summary()
+            summary = get_client().get_pregnancy_summary()
             if not summary:
                 return "No pregnancy summary data found."
             return json.dumps(summary, indent=2)
@@ -72,14 +71,14 @@ def register_tools(app):
             return f"Error retrieving pregnancy summary: {str(e)}"
 
     @app.tool()
-    async def get_menstrual_data_for_date(ctx: Context, date: str) -> str:
+    async def get_menstrual_data_for_date(date: str) -> str:
         """Get menstrual data for a specific date
 
         Args:
             date: Date in YYYY-MM-DD format
         """
         try:
-            data = get_client(ctx).get_menstrual_data_for_date(date)
+            data = get_client().get_menstrual_data_for_date(date)
             if not data:
                 return f"No menstrual data found for {date}."
             return json.dumps(data, indent=2)
@@ -87,7 +86,7 @@ def register_tools(app):
             return f"Error retrieving menstrual data: {str(e)}"
 
     @app.tool()
-    async def get_menstrual_calendar_data(ctx: Context, start_date: str, end_date: str) -> str:
+    async def get_menstrual_calendar_data(start_date: str, end_date: str) -> str:
         """Get menstrual calendar data between specified dates
 
         Automatically chunks requests longer than 90 days (Garmin refuses a
