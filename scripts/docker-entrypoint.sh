@@ -15,8 +15,12 @@ set -e
 if [ "$(id -u)" = "0" ]; then
     mkdir -p /data/garmin_sessions
     # Only chown when needed: on a large volume a blanket recursive chown on
-    # every boot is wasteful, and the common case is already correct.
-    if [ "$(stat -c '%u' /data)" != "$(id -u appuser)" ]; then
+    # every boot is wasteful, and the common case is already correct. The
+    # sessions directory is checked too: the mkdir above, run as root,
+    # recreates it root-owned on a volume appuser already owns.
+    appuser_id="$(id -u appuser)"
+    if [ "$(stat -c '%u' /data)" != "$appuser_id" ] \
+        || [ "$(stat -c '%u' /data/garmin_sessions)" != "$appuser_id" ]; then
         chown -R appuser:appuser /data
     fi
     exec gosu appuser "$@"

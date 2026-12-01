@@ -5,6 +5,43 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Smaller fixes, build pins, deployment tests and documents — 2026-12-01
+
+From the full-code review.
+
+- **Courses.** `download_course_gpx` on the remote server returns the GPX
+  inline with the same cap as an inline activity download, and says so past
+  it, rather than sending a reply the client refuses. The delete preview keeps
+  an explicit zero distance and reads the activity from either payload shape.
+- **Sweat loss** in US fluid ounces is added for a US account only; a UK
+  account's imperial ounce is 4% larger.
+- **Distance check.** When the recorded distance is not compared with the GPS
+  track, the note says which condition stopped it (too few fixes, a track
+  under 200 m, or no recorded distance), and the descriptions name the key the
+  output carries (`gps_track_distance_meters`).
+- **Workouts.** Pace text on a target given by id alone (6, without the key)
+  becomes m/s like a `pace.zone` one; a repeat count sent as text becomes a
+  number. The unschedule tools warn that a Garmin Coach entry may not be
+  restorable with `schedule_workout`; they take no confirm step, which would
+  change upstream's tool contract.
+- **Logs.** urllib3's "Connection pool is full" warning no longer reaches the
+  remote server's stderr, where Railway shows it as an error; other urllib3
+  warnings still do.
+- **Build and CI.** Both images take uv as 0.11.32 by digest, not `latest`; the
+  remote image installs dependencies before copying the source, so a source
+  change no longer reinstalls them. The entrypoint also takes ownership of
+  `/data` when only `/data/garmin_sessions` is root-owned. PR Validation's
+  `test-installation` checks the package imports and the entry points exist
+  (it could not fail before), and the PR title and branch reach its `pr-info`
+  script through the environment, not as shell text.
+- **Deployment rules tested.** `tests/unit/test_deployment_config.py` pins the
+  port order, no `VOLUME`, the `railway.json` builder, the `/data` paths, the uv
+  pin and the entrypoint's ownership check.
+- **Documents.** FORK.md gives the port order as the code has it and lists the
+  health-status tools; the menstrual tool says 90 days; the Dependabot note
+  gives the `mcp` floor; a comment on the Garmin Coach baseline pace keeps its
+  technical conclusion without the account's personal details.
+
 ## Times at the edges: a clock-change night, UTC+0, a refused settings read — 2026-12-01
 
 - **Sleep on the night the clocks go back** carried one `utcOffsetHours` for the
@@ -1963,9 +2000,8 @@ anticipated when the tool was written.
   **Provenance is open, and a note claiming otherwise was wrong.** It argued
   these fields must be self-reported because `pre_plan_weekly_mileage` is 0
   while the account had logged runs — "no derivation rounds that to zero". The
-  athlete has since confirmed he entered 0 himself, so the zero is his input
-  and says nothing about Garmin's method. He also reports entering nothing for
-  pace, which leaves **defaulted or derived**. Derived favours per-mile, per
+  zero was entered at registration, so it says nothing about Garmin's method.
+  Nothing was entered for pace, which leaves **defaulted or derived**. Derived favours per-mile, per
   the bands above; a default favours per-mile too, since 10:17/mi is a
   plausible beginner default and 16:33/mi is not a pace anyone would be
   defaulted to. Both surviving branches point the same way.

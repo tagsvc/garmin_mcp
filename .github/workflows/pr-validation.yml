@@ -67,7 +67,12 @@ jobs:
       run: |
         uv python install 3.13
         uv sync
-        uv run garmin-mcp --help || echo "CLI help command check"
+        # The package and both servers import, and the entry points exist.
+        uv run python -c "import garmin_mcp, garmin_mcp.remote, garmin_mcp.auth_cli"
+        for cli in garmin-mcp garmin-mcp-remote garmin-mcp-auth; do
+          test -x ".venv/bin/$cli"
+        done
+        uv run garmin-mcp-auth --help
 
   pr-info:
     runs-on: ubuntu-latest
@@ -75,8 +80,15 @@ jobs:
 
     steps:
     - name: PR Info
+      # Through env, never interpolated into the script: a PR's title and
+      # branch name are the author's text, and inside run: they would be shell.
+      env:
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        HEAD_REF: ${{ github.head_ref }}
+        BASE_REF: ${{ github.base_ref }}
       run: |
-        echo "PR #${{ github.event.pull_request.number }}"
-        echo "Title: ${{ github.event.pull_request.title }}"
-        echo "Branch: ${{ github.head_ref }}"
-        echo "Base: ${{ github.base_ref }}"
+        echo "PR #$PR_NUMBER"
+        echo "Title: $PR_TITLE"
+        echo "Branch: $HEAD_REF"
+        echo "Base: $BASE_REF"

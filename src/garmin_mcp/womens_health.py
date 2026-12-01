@@ -90,8 +90,8 @@ def register_tools(app):
     async def get_menstrual_calendar_data(ctx: Context, start_date: str, end_date: str) -> str:
         """Get menstrual calendar data between specified dates
 
-        Automatically chunks requests longer than 92 days, Garmin's
-        server-side limit, and stitches the responses together.
+        Automatically chunks requests longer than 90 days (Garmin refuses a
+        92-day request), and stitches the responses together.
         Identical records spanning a chunk boundary are returned once for list
         and dict-of-list responses. Other payload shapes are returned per chunk.
         
