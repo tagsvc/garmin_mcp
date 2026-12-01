@@ -16,7 +16,10 @@ every limiter (sign-in, two-factor, token import, registration, authorization)
 could be bypassed by changing that header per request.
 
 - `_client_ip` keys on `X-Real-IP`, the edge's address for the connection,
-  then the last `X-Forwarded-For` entry, then the peer.
+  then the last `X-Forwarded-For` entry, then the peer. Verified on Railway
+  after the deploy: eleven requests faking both headers got ten `400`s and a
+  `429`, and the server logged the limit against the real address, so Railway
+  replaces a client's `X-Real-IP`.
 - OPERATIONS.md gains the eleven-request test, now also faking `X-Real-IP`; it
   must end in a `429`. Run against the deployed server after this change.
 - Tests: the limiter stops the eleventh request whatever `X-Forwarded-For`
