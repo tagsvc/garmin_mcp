@@ -342,3 +342,80 @@ def test_daily_rows_mark_today_partial(monkeypatch):
     rows = analytics._daily_rows(client, end_date=None, days=3)
 
     assert [row.get("partial_day", False) for row in rows] == [False, False, True]
+
+
+# --- Training Readiness: the morning snapshot, not the newest ---------------
+
+from garminconnect import GarminConnectTooManyRequestsError  # noqa: E402
+
+from tests.integration.test_recovery_live_snapshots import _LIVE_2026_10_27  # noqa: E402
+
+
+def test_a_day_with_a_workout_reads_the_wake_up_readiness():
+    """Garmin lists the day's snapshots newest first; on 2026-10-27 the first
+    was the post-run 20, the morning report 79."""
+    row = analytics._normalize_day("2026-10-27", {}, {}, _LIVE_2026_10_27, {})
+    assert row["training_readiness"] == 79.0
+
+
+def test_without_an_input_context_the_earliest_snapshot_is_the_morning():
+    snapshots = [
+        {"score": 31, "timestampLocal": "2026-10-28T17:30:00.0"},
+        {"score": 74, "timestampLocal": "2026-10-28T07:10:00.0"},
+    ]
+    assert analytics._normalize_day("2026-10-28", {}, {}, snapshots, {})["training_readiness"] == 74.0
+    assert analytics._normalize_day("2026-10-28", {}, {}, {"score": 66}, {})["training_readiness"] == 66.0
+    assert analytics._normalize_day("2026-10-28", {}, {}, [], {})["training_readiness"] is None
+
+
+@pytest.mark.asyncio
+async def test_baselines_judge_the_morning_score_on_workout_days(app_with_analytics, analytics_client):
+    analytics_client.get_training_readiness = Mock(return_value=_LIVE_2026_10_27)
+    payload = json.loads(_text(await app_with_analytics.call_tool(
+        "get_health_baselines", {"days": 14, "end_date": "2026-10-27"})))
+    assert payload["metrics"]["training_readiness"]["latest"] == 79.0
+
+
+# --- A rate limit stops the fetch and says so --------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [
+    GarminConnectTooManyRequestsError("Too many requests"),
+    Exception("API Error 429 - Too Many Requests"),
+])
+async def test_a_rate_limit_midway_stops_the_fetch_and_reports_it(
+        app_with_analytics, analytics_client, error):
+    calls = []
+
+    def stats(date_str):
+        calls.append(date_str)
+        if len(calls) == 6:
+            raise error
+        return _stats_for(date_str)
+
+    analytics_client.get_stats = Mock(side_effect=stats)
+    text = _text(await app_with_analytics.call_tool(
+        "get_health_baselines", {"days": 30, "end_date": "2026-10-30"}))
+    assert "HTTP 429" in text and "after 5 of 30 days" in text
+    assert "2026-10-01 to 2026-10-30" in text
+    assert len(calls) == 6  # no request after Garmin refused one
+
+
+@pytest.mark.asyncio
+async def test_a_rate_limit_on_the_activity_list_stops_before_any_day(
+        app_with_analytics, analytics_client):
+    analytics_client.get_activities_by_date = Mock(
+        side_effect=GarminConnectTooManyRequestsError("Too many requests"))
+    text = _text(await app_with_analytics.call_tool(
+        "get_weekly_health_review", {"end_date": "2026-10-30"}))
+    assert "after 0 of 35 days" in text
+    analytics_client.get_stats.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_day_without_data_still_reads_as_missing_not_as_a_rate_limit(
+        app_with_analytics, analytics_client):
+    analytics_client.get_training_readiness = Mock(side_effect=Exception("API Error 404 - no data"))
+    payload = json.loads(_text(await app_with_analytics.call_tool(
+        "get_health_baselines", {"days": 14, "end_date": "2026-10-27"})))
+    assert payload["metrics"]["steps"]["latest"] is not None
