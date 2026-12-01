@@ -5,6 +5,26 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## garminconnect 0.3.21 — 2026-12-01
+
+The pin moves from 0.3.20 to 0.3.21, its own PR as FORK.md requires.
+
+- **What 0.3.21 changes for this fork.** Logging in from saved tokens loads
+  the profile, and 0.3.20 raised `GarminConnectAuthenticationError` for any
+  failure of that load: an outage, a server error or a 429 read as rejected
+  tokens. 0.3.21 raises an authentication error only for a 401/403, a
+  `GarminConnectTooManyRequestsError` for a 429, and a
+  `GarminConnectConnectionError` for anything else that persists. The stdio
+  startup and `garmin-mcp-auth` already handle all three; the remote server's
+  session restore uses the distinction in the next change.
+- **Also in 0.3.21, not used here:** dog profiles, activity photos and a
+  sleep-window editor (new methods; no tools are built on them).
+- **Unchanged:** the token client (`garminconnect/client/`) is identical, so
+  the stored-token format, token import and session restore are untouched.
+- `tests/integration/test_garminconnect_client.py` passes on 0.3.21 (22 tests),
+  with three added that pin the profile-load error per status (503, 429, 401);
+  the 503 and 429 cases fail on 0.3.20. Full suite green.
+
 ## Analytics: the morning Training Readiness; a rate limit stops the fetch — 2026-12-01
 
 - **Training Readiness was the post-workout score on workout days.** Garmin

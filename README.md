@@ -11,7 +11,7 @@ cannot be used.
 other things:
 
 - Health Snapshot and ECG tools, power zones and fastest splits, on
-  garminconnect 0.3.20;
+  garminconnect 0.3.21;
 - explicit time zones on every time, and values in the account's own units
   beside Garmin's metric ones;
 - historical health analytics, Garmin Coach plan tools, a check of where a
@@ -33,7 +33,7 @@ says how to report a vulnerability. Garmin's API is reached through
 
 ## What it can do
 
-This MCP server implements **~183 tools** on python-garminconnect 0.3.20, plus
+This MCP server implements **~183 tools** on python-garminconnect 0.3.21, plus
 Garmin Connect endpoints the library does not cover. The remote server offers
 all of them except the three stdio-only tools (see [Security](#security)).
 Items marked *fork* exist only in this fork.

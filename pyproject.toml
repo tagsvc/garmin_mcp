@@ -14,8 +14,8 @@ dependencies = [
     "python-dotenv==1.2.2",
     # Exact pin: each version is its own reviewed change (FORK.md). Never
     # below 0.3.5, which fixes CVE-2026-54447 (token store written
-    # world-readable); 0.3.20 keeps that fix and the token format.
-    "garminconnect==0.3.20",
+    # world-readable); 0.3.21 keeps that fix and the token format.
+    "garminconnect==0.3.21",
     "requests==2.33.0",
     # mcp 2.x renamed mcp.server.fastmcp -> mcp.server.mcpserver (FastMCP ->
     # MCPServer). Cap until the server is ported to the new API.
