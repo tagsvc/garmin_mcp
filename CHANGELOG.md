@@ -5,6 +5,30 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Upstream PRs taken before upstream merged them: #512, #516, #517, #487, #519 — 2026-12-01
+
+Upstream's `main` has not moved since 2026-10-20; these are from its open PRs,
+each cherry-picked with its tests (`-x` records the source commit), and listed
+in FORK.md's "Upstream PRs taken before upstream merged them".
+
+- **#517** `get_training_load_trend` no longer shows a day the watch did not
+  recompute as a new day carrying the previous day's numbers.
+- **#516** The run builders leave out a 0-minute warm-up or cool-down step.
+- **#487** `get_vo2max_trend` picks the running or cycling series by sport, so
+  a runner who also rides sees the running series.
+- **#519** `get_power_duration_curve` keeps running subtypes such as
+  `virtual_run`.
+- **#512** Read tools and the upstream writes that leave the same state when
+  repeated report `idempotentHint` true; the fork's `save_custom_health_report`
+  joins them through `_FORK_IDEMPOTENT_TOOLS`.
+
+Not taken: #518 (W/kg by the ride's local date; the fork already reads the
+local date from the FIT file's own offset and takes the latest weigh-in by
+time), #495 and #522 (recovery: the fork reads `recoveryTime` alone, and #495
+would still let the phrase override it), #520 (garminconnect 0.3.21 and the
+remote restore changes cover it), #490 (the fork has its own ECG tools), and
+#492's remaining commits (the fork already labels the sensor times).
+
 ## Rate limits key on X-Real-IP: Railway does not vouch for X-Forwarded-For — 2026-12-01
 
 The security review left one question open: whether Railway's edge appends
