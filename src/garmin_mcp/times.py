@@ -21,7 +21,8 @@ that instant in New York). ``wall_clock`` reads them that way.
 
 import datetime
 import re
-from typing import Any, NamedTuple, Optional, Tuple
+import threading
+from typing import Any, Dict, NamedTuple, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from garmin_mcp.profile_settings import profile_settings
@@ -384,26 +385,51 @@ def zone_garmin_times(
     return node
 
 
+# The last time zone read for each Garmin account (by display name). A
+# settings read can fail on its own (Garmin refusing one request with a 429
+# while others succeed), and a client lives only as long as its session cache,
+# so without this a failed read would leave times and "today" without the
+# athlete's zone until the next read succeeds.
+_LAST_ZONES: Dict[str, str] = {}
+_LAST_ZONES_LOCK = threading.Lock()
+
+
+def _account_key(client: Any) -> Optional[str]:
+    try:
+        name = getattr(client, "display_name", None)
+    except Exception:
+        return None
+    return name if isinstance(name, str) and name else None
+
+
 def profile_time_zone(client: Any) -> Optional[str]:
     """The Garmin Connect profile's time zone (``America/New_York``), or None.
 
     From the profile settings, read once per client (profile_settings.py).
+    When the read fails, the zone last read for the same Garmin account.
     """
     zone = profile_settings(client).get("timeZone")
-    if not isinstance(zone, str) or not zone:
-        return None
-    try:
-        ZoneInfo(zone)
-    except Exception:
-        return None
-    return zone
+    key = _account_key(client)
+    valid = isinstance(zone, str) and bool(zone)
+    if valid:
+        try:
+            ZoneInfo(zone)
+        except Exception:
+            valid = False
+    with _LAST_ZONES_LOCK:
+        if valid:
+            if key:
+                _LAST_ZONES[key] = zone
+            return zone
+        return _LAST_ZONES.get(key) if key else None
 
 
 def local_today(client: Any) -> datetime.date:
     """Today in the profile's time zone; the server's date without one.
 
     The server's own date is UTC on Railway: from 8 PM in New York it is
-    already tomorrow there.
+    already tomorrow there. It is used only when no zone has been read for
+    the account since the server started.
     """
     zone = profile_time_zone(client)
     if zone:
