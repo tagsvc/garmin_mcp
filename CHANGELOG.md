@@ -5,6 +5,22 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Sleep summaries give each score part's target — 2026-12-01
+
+The field-coverage run through Railway (2026-11-30) listed the sleep score's
+targets as left out of `get_sleep_summary` and `get_sleep_summary_range`. Sleep
+need, the recommended bedtime and the optimal sleep window it also listed are
+already there, converted from Garmin's minutes to times of day, which the
+check cannot match by value.
+
+- Each stage now has the night's share (`deep_sleep_percent`,
+  `light_sleep_percent`, `rem_sleep_percent`) beside its target as a share
+  (`*_target_range_percent`) and as time (`*_target_range_seconds`).
+- Total sleep time's target is `duration_target_range_seconds`; stress,
+  awakenings and restlessness get `*_target_range`, Garmin's own levels.
+- Test with the live block's shape and made-up numbers; it fails on the
+  previous code.
+
 ## update_workout, from upstream #476 — 2026-12-01
 
 `update_workout` replaces a saved workout's definition and keeps its id, so

@@ -400,20 +400,36 @@ _SLEEP_SCORE_PARTS = (
 )
 
 
+def _number_pair(low: Any, high: Any) -> Optional[List[float]]:
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (low, high)):
+        return [low, high]
+    return None
+
+
 def _sleep_score_parts(sleep_scores: Dict[str, Any]) -> Dict[str, Any]:
-    """Garmin's rating of each part of the score ("GOOD", "FAIR"), and for the
-    sleep stages its target share of the night, in percent."""
+    """Garmin's rating of each part of the score ("GOOD", "FAIR") and the range
+    it scores against. For a sleep stage: the night's share of it in percent,
+    and its target as a share (percent) and as time (seconds). Total sleep
+    time's target is in seconds; stress, awakenings and restlessness are
+    Garmin's counts and levels, so their ranges carry no unit."""
     parts: Dict[str, Any] = {}
     for garmin, name in _SLEEP_SCORE_PARTS:
         part = sleep_scores.get(garmin)
         if not isinstance(part, dict):
             continue
         parts[f"{name}_rating"] = part.get('qualifierKey')
-        low, high = part.get('optimalStart'), part.get('optimalEnd')
-        if garmin.endswith("Percentage") and all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) for v in (low, high)
-        ):
-            parts[f"{name}_target_range_percent"] = [low, high]
+        target = _number_pair(part.get('optimalStart'), part.get('optimalEnd'))
+        if garmin.endswith("Percentage"):
+            parts[f"{name}_percent"] = part.get('value')
+            if target:
+                parts[f"{name}_target_range_percent"] = target
+            seconds = _number_pair(part.get('idealStartInSeconds'), part.get('idealEndInSeconds'))
+            if seconds:
+                parts[f"{name}_target_range_seconds"] = [round(v) for v in seconds]
+        elif target and garmin == "totalDuration":
+            parts["duration_target_range_seconds"] = [round(v) for v in target]
+        elif target:
+            parts[f"{name}_target_range"] = target
     return parts
 
 
@@ -2074,7 +2090,10 @@ def register_tools(app):
         avg_sleep_heart_rate_bpm; respiration (avg/lowest/highest_respiration_brpm);
         breathing_disruption_severity; skin_temperature_deviation_celsius/
         _fahrenheit; Garmin's rating of each part of the score (deep_sleep_rating,
-        stress_rating...) with the stages' target_range_percent; and naps.
+        stress_rating...) and its target: for each stage the night's share
+        (deep_sleep_percent...) against *_target_range_percent and
+        *_target_range_seconds, duration_target_range_seconds for total sleep,
+        and stress/awake_count/restlessness_target_range; and naps.
         Sleep Coach: next_sleep_need_bedtime_start_clock/_end_clock is the
         recommended bedtime for tonight; sleep_alignment (ALIGNED, BEHIND...)
         with optimal_sleep_window_start/end_clock and the optimal and last

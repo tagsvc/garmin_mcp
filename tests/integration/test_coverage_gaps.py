@@ -104,6 +104,51 @@ async def test_sleep_summary_gives_sleep_need_and_the_nights_vitals(app, mock_ga
     assert "stress_target_range_percent" not in night
 
 
+# The sleepScores block as Garmin sends it (shape from a live night; the
+# numbers here are made up).
+SLEEP_SCORES = {
+    "totalDuration": {"qualifierKey": "GOOD", "optimalStart": 28800.0, "optimalEnd": 28800.0},
+    "stress": {"qualifierKey": "EXCELLENT", "optimalStart": 0.0, "optimalEnd": 15.0},
+    "awakeCount": {"qualifierKey": "GOOD", "optimalStart": 0.0, "optimalEnd": 1.0},
+    "overall": {"value": 81, "qualifierKey": "GOOD"},
+    "restlessness": {"qualifierKey": "FAIR", "optimalStart": 0.0, "optimalEnd": 5.0},
+    "remPercentage": {"value": 22, "qualifierKey": "GOOD", "optimalStart": 21.0,
+                      "optimalEnd": 31.0, "idealStartInSeconds": 6048.4,
+                      "idealEndInSeconds": 8928.6},
+    "lightPercentage": {"value": 58, "qualifierKey": "GOOD", "optimalStart": 30.0,
+                        "optimalEnd": 64.0, "idealStartInSeconds": 8640.0,
+                        "idealEndInSeconds": 18432.0},
+    "deepPercentage": {"value": 12, "qualifierKey": "FAIR", "optimalStart": 16.0,
+                       "optimalEnd": 33.0, "idealStartInSeconds": 4608.0,
+                       "idealEndInSeconds": 9504.0},
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool, arguments", [
+    ("get_sleep_summary", {"date": D}),
+    ("get_sleep_summary_range", {"start_date": D, "end_date": D}),
+])
+async def test_each_part_of_the_sleep_score_comes_with_its_target(
+        app, mock_garmin_client, tool, arguments):
+    night_data = json.loads(json.dumps(NIGHT))
+    night_data["dailySleepDTO"]["sleepScores"] = SLEEP_SCORES
+    mock_garmin_client.get_sleep_data.return_value = night_data
+
+    night = await _call(app, tool, arguments)
+    night = night["nights"][0] if isinstance(night, dict) and "nights" in night else night
+
+    assert (night["deep_sleep_percent"], night["light_sleep_percent"],
+            night["rem_sleep_percent"]) == (12, 58, 22)
+    assert night["deep_sleep_target_range_percent"] == [16.0, 33.0]
+    assert night["deep_sleep_target_range_seconds"] == [4608, 9504]
+    assert night["rem_sleep_target_range_seconds"] == [6048, 8929]
+    assert night["duration_target_range_seconds"] == [28800, 28800]
+    assert night["stress_target_range"] == [0.0, 15.0]
+    assert night["awake_count_target_range"] == [0.0, 1.0]
+    assert night["restlessness_target_range"] == [0.0, 5.0]
+
+
 @pytest.mark.asyncio
 async def test_sleep_summary_falls_back_to_the_nights_own_spo2(app, mock_garmin_client):
     """With no wellnessSpO2SleepSummaryDTO, dailySleepDTO's own SpO2 counts."""
