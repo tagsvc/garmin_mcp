@@ -292,6 +292,10 @@ _FORK_LOCAL_ONLY_TOOLS = frozenset(
     }
 )
 
+# Safe to repeat: saving a report under the same name replaces the definition
+# with the same one. login_to_garmin is not: each call signs in to Garmin.
+_FORK_IDEMPOTENT_TOOLS = frozenset({"save_custom_health_report"})
+
 # Display titles, for tools whose name alone would not say what they are for.
 # claude.ai groups tools by the hints above (read-only, write); a title is how a
 # diagnostic stands out within its group.
@@ -300,6 +304,7 @@ _FORK_TITLES = {"inspect_garmin": "Diagnostic: inspect Garmin reply"}
 READ_ONLY_TOOLS = READ_ONLY_TOOLS | _FORK_READ_ONLY_TOOLS
 DESTRUCTIVE_TOOLS = DESTRUCTIVE_TOOLS | _FORK_DESTRUCTIVE_TOOLS
 LOCAL_ONLY_TOOLS = LOCAL_ONLY_TOOLS | _FORK_LOCAL_ONLY_TOOLS
+IDEMPOTENT_TOOLS = IDEMPOTENT_TOOLS | _FORK_IDEMPOTENT_TOOLS
 
 ALL_ANNOTATED_TOOLS = READ_ONLY_TOOLS | ADDITIVE_TOOLS | DESTRUCTIVE_TOOLS
 
