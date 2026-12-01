@@ -403,14 +403,19 @@ class _PendingGarminClient:
                     if not self._activated:
                         self._login_error = exc
             else:
+                # The check and the store under one lock: a runtime login that
+                # activates between them would otherwise be overwritten.
                 with self._lock:
                     if self._activated:
                         return
+                    if client is None:
+                        self._login_error = RuntimeError(
+                            "Garmin login failed. Run 'garmin-mcp-auth' to "
+                            "authenticate, then restart the server."
+                        )
+                    else:
+                        self._client = client
                 if client is None:
-                    self._login_error = RuntimeError(
-                        "Garmin login failed. Run 'garmin-mcp-auth' to "
-                        "authenticate, then restart the server."
-                    )
                     print(
                         "Garmin Connect client failed to initialize (see "
                         "errors above). Tool calls will fail until this is "
@@ -418,7 +423,6 @@ class _PendingGarminClient:
                         file=sys.stderr,
                     )
                 else:
-                    self._client = client
                     print(
                         "Garmin Connect client initialized successfully.",
                         file=sys.stderr,

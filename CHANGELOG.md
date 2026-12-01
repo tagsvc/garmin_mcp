@@ -5,6 +5,37 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Sign-in findings from the security review — 2026-12-01
+
+The security reviewer's findings in the remote sign-in code, each with a test
+that forces the race or input at the step it happens (all fail on the
+previous code):
+
+- **One sign-in could mint two codes.** `_complete_auth_flow` read the pending
+  sign-in, minted a code and then deleted the pending row without checking the
+  delete, so two submits of the same form each got a code. It now claims the
+  pending row first, by the DELETE's rowcount, and mints only if it won.
+- **Two first sign-ins for one email** at once failed the second on the unique
+  email (an IntegrityError, a 500). `_get_or_create_user` inserts with
+  `INSERT OR IGNORE` and reads the row back.
+- **`/import-token` with a JSON body that is not an object** (an array, a string)
+  raised an AttributeError, a 500, once the secret matched. It answers 400.
+- **The sign-in page** told users to import a token "if sign-in fails with a
+  rate-limit error", an error it never shows: a rate-limited sign-in answers the
+  same generic error as a wrong password, so the response cannot reveal which
+  emails are allowed. It now says to import a token if sign-in keeps failing.
+- **Local server:** the background login checked whether a runtime login had
+  taken over and stored its own client in two steps, so a `login_to_garmin`
+  landing between them was overwritten. Both are now under one lock.
+- **The weekly security scan** had not run on its schedule since 2026-10-12,
+  with the workflow reading as active. It was disabled and re-enabled to reset
+  the schedule, and run by hand.
+
+Not changed: a user taken off the allowlist cannot revoke their own tokens, but
+every token use already refuses them, so a revocation would change nothing.
+Still to verify: that Railway's proxy appends the real client address to
+`X-Forwarded-For`, which the rate limiters key on.
+
 ## Smaller fixes, build pins, deployment tests and documents — 2026-12-01
 
 From the full-code review.

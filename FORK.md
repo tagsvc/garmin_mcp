@@ -122,7 +122,10 @@ coverage.
 - **Token-import refusals precede the allowlist check**, so a wrong or missing
   import secret reads the same for every email.
 - **Codes and refresh tokens are single use by the DELETE's rowcount**: the
-  exchange that deletes nothing raises `invalid_grant`.
+  exchange that deletes nothing raises `invalid_grant`. A pending sign-in is
+  claimed the same way before its code is minted (`_complete_auth_flow`), so two
+  submits of one sign-in form mint one code. Pinned by
+  `tests/unit/test_security_review_fixes.py`, with the race forced at that step.
 - **Unauthenticated OAuth storage is bounded.** `/register` and `/authorize`
   are rate-limited per IP (`_OAuthEndpointRateLimit` in `remote.py`), expired
   codes and tokens are purged at startup and on each `/authorize`, and stored
