@@ -60,6 +60,10 @@ To run the same tests that CI runs:
 # Install dependencies
 uv sync
 
+# Chromium for the browser sign-in test (CI installs it; locally the test is
+# skipped without it, or PLAYWRIGHT_CHROMIUM_EXECUTABLE names a build to use)
+uv run playwright install chromium
+
 # Run integration and unit tests
 uv run pytest tests/integration tests/unit -v --tb=short
 

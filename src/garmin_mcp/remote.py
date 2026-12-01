@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
+from typing import Iterable
 
 from pydantic import AnyHttpUrl
 from mcp.server.fastmcp import FastMCP
@@ -19,22 +21,62 @@ from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, Re
 from starlette.requests import Request
 from starlette.responses import Response
 
-# Defense-in-depth response headers, applied to every response by an ASGI
-# middleware. Most relevant to the browser-rendered login/MFA pages (which
-# collect Garmin credentials): the CSP blocks script execution (belt-and-braces
-# over the output escaping), X-Frame-Options/frame-ancestors stop clickjacking,
-# and Referrer-Policy keeps the `state` token out of the Referer header.
-_SECURITY_HEADERS = [
-    (b"x-content-type-options", b"nosniff"),
-    (b"x-frame-options", b"DENY"),
-    (b"referrer-policy", b"no-referrer"),
-    (
-        b"content-security-policy",
-        b"default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
-        b"form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-    ),
-    (b"strict-transport-security", b"max-age=31536000"),
-]
+from garmin_mcp.oauth_provider import normalize_redirect_hosts
+
+# Where a sign-in form may send the browser. Browsers apply CSP form-action to
+# every redirect that follows a form submission, so the sign-in and token-import
+# forms, which end in a 302 to the OAuth client's redirect URI, need each host
+# that `oauth_provider.redirect_uri_allowed` accepts listed here as well, or the
+# browser stops at the last hop and the client never receives its code. Loopback
+# on any port, as there; "[::1]" is left out because CSP host sources cannot
+# name an IPv6 literal.
+_LOOPBACK_FORM_TARGETS = (
+    "http://localhost:*",
+    "https://localhost:*",
+    "http://127.0.0.1:*",
+    "https://127.0.0.1:*",
+)
+# A host name as a CSP host source may carry it. A configured host that is not
+# one (a typo, or text meant to end the directive early) is left out of the
+# header; the server would refuse a redirect URI on it anyway.
+_CSP_HOST = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*")
+
+
+def _form_action_sources(redirect_hosts: Iterable[str] | None) -> str:
+    hosts = sorted(
+        h for h in normalize_redirect_hosts(redirect_hosts) if _CSP_HOST.fullmatch(h)
+    )
+    return " ".join(
+        ["'self'", *_LOOPBACK_FORM_TARGETS, *(f"https://{h}:*" for h in hosts)]
+    )
+
+
+def security_headers(redirect_hosts: Iterable[str] | None = None) -> list[tuple[bytes, bytes]]:
+    """Defense-in-depth response headers for every response.
+
+    Most relevant to the browser-rendered login/MFA pages, which collect
+    Garmin credentials: the CSP blocks script execution (belt-and-braces over
+    the output escaping) and lets forms send the browser only to this server
+    and the sign-in return hosts (``redirect_hosts``, as
+    GARMIN_ALLOWED_REDIRECT_HOSTS gives them; None means the defaults);
+    X-Frame-Options and frame-ancestors stop clickjacking; Referrer-Policy keeps
+    the `state` token out of the Referer header.
+    """
+    csp = (
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+        f"form-action {_form_action_sources(redirect_hosts)}; "
+        "base-uri 'none'; frame-ancestors 'none'"
+    )
+    return [
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"no-referrer"),
+        (b"content-security-policy", csp.encode("ascii")),
+        (b"strict-transport-security", b"max-age=31536000"),
+    ]
+
+
+_SECURITY_HEADERS = security_headers()
 
 
 class _SecurityHeadersMiddleware:
@@ -42,10 +84,12 @@ class _SecurityHeadersMiddleware:
 
     Pure ASGI (not Starlette BaseHTTPMiddleware) so it is robust across Starlette
     versions and transparently passes through lifespan and streaming messages.
+    ``headers`` defaults to the headers for the default sign-in return hosts.
     """
 
-    def __init__(self, app):
+    def __init__(self, app, headers=None):
         self.app = app
+        self.headers = _SECURITY_HEADERS if headers is None else headers
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") != "http":
@@ -56,7 +100,7 @@ class _SecurityHeadersMiddleware:
             if message["type"] == "http.response.start":
                 headers = message.setdefault("headers", [])
                 present = {k.lower() for k, _ in headers}
-                for key, value in _SECURITY_HEADERS:
+                for key, value in self.headers:
                     if key not in present:
                         headers.append((key, value))
             await send(message)
@@ -449,7 +493,10 @@ def main():
     import uvicorn
 
     starlette_app = app.streamable_http_app()
-    wrapped = _SecurityHeadersMiddleware(_OAuthEndpointRateLimit(starlette_app))
+    wrapped = _SecurityHeadersMiddleware(
+        _OAuthEndpointRateLimit(starlette_app),
+        headers=security_headers(oauth_provider.allowed_redirect_hosts),
+    )
     uvicorn.run(
         wrapped,
         host=config.host,

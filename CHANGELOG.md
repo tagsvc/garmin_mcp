@@ -5,6 +5,30 @@ All notable changes **this fork** makes relative to its upstream base,
 invariants behind these and the upstream-sync procedure. The authoritative diff is
 `git diff upstream/main...main` once the upstream remote is wired.
 
+## Browser sign-in returns to claude.ai — 2026-12-01
+
+The CSP on the remote server's pages carried `form-action 'self'`. Browsers
+apply `form-action` to the redirect that follows a form submission, and the
+sign-in and token-import forms end in a 302 to the OAuth client's redirect URI
+(claude.ai, or loopback for Claude Code). Chromium 158 submitted the form and
+then refused the redirect, so no browser sign-in could reach its client. The
+header had been served that way since the security headers were added; existing
+connections kept working because claude.ai renews its tokens without a sign-in,
+and Railway's logs (from 2026-11-08) show no browser sign-in since.
+
+- `remote.security_headers()` builds `form-action` from `'self'`, loopback on any
+  port, and each host in `GARMIN_ALLOWED_REDIRECT_HOSTS` (default claude.ai and
+  claude.com), the hosts `redirect_uri_allowed` already accepts. A configured
+  value that is not a host name stays out of the header. `[::1]` is not listed:
+  CSP host sources cannot name an IPv6 literal.
+- `tests/integration/test_signin_redirect_browser.py` boots the real remote
+  server and signs in through Chromium by token import, to claude.ai and to
+  loopback, then exchanges the code at `/token`; a `'self'`-only control must be
+  blocked. Verified failing on the old policy. No request leaves the machine:
+  claude.ai resolves nowhere in the test browser.
+- `playwright` joins the dev dependencies; CI and PR Validation install Chromium
+  before the suite, and the test fails in CI, rather than skips, without it.
+
 ## Sign-in and OAuth hardening from a security review; ECG lists page themselves — 2026-11-19
 
 A full-file security review of the remote sign-in and OAuth code found eight
